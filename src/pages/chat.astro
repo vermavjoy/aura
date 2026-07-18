@@ -1,0 +1,150 @@
+---
+import Layout from '../layouts/Layout.astro';
+import '../styles/global.css';
+import { getDb } from '../lib/db';
+
+const url        = new URL(Astro.request.url);
+const qBizId     = url.searchParams.get('businessId');
+const sessionId  = 'sess_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+const db       = await getDb();
+let business: any = null;
+
+if (qBizId) {
+  business = await db.collection('businesses').findOne(
+    { businessId: qBizId },
+    { projection: { apiKey: 0, apiKeys: 0 } }
+  );
+}
+if (!business) {
+  business = await db.collection('businesses')
+    .findOne({}, { projection: { apiKey: 0, apiKeys: 0 } });
+}
+
+const businessId  = business?.businessId  ?? '';
+const greeting    = business?.greeting    ?? 'Hi! How can I help you today?';
+const bizName     = business?.name        ?? 'Sapphire AI';
+const botName     = business?.botName     ?? 'Sapphire';
+const avatarColor = business?.avatarColor ?? '#fa520f';
+const avatarType  = business?.avatarType  ?? 'bot';
+
+const AVATAR_SVG_MAP: Record<string, string> = {
+  girl: `<svg viewBox="0 0 36 36" width="100%" height="100%" fill="none" aria-hidden="true"><circle cx="18" cy="13" r="7" fill="currentColor" fill-opacity=".85"/><ellipse cx="18" cy="30" rx="10" ry="6" fill="currentColor" fill-opacity=".6"/><path d="M11 12 Q10 7 15 8 Q18 4 21 8 Q26 7 25 12" fill="currentColor" fill-opacity=".9"/></svg>`,
+  boy:  `<svg viewBox="0 0 36 36" width="100%" height="100%" fill="none" aria-hidden="true"><circle cx="18" cy="13" r="7" fill="currentColor" fill-opacity=".85"/><ellipse cx="18" cy="30" rx="10" ry="6" fill="currentColor" fill-opacity=".6"/><rect x="12" y="6" width="12" height="5" rx="2.5" fill="currentColor" fill-opacity=".9"/></svg>`,
+  manager: `<svg viewBox="0 0 36 36" width="100%" height="100%" fill="none" aria-hidden="true"><circle cx="18" cy="12" r="7" fill="currentColor" fill-opacity=".85"/><ellipse cx="18" cy="30" rx="10" ry="6" fill="currentColor" fill-opacity=".6"/><rect x="11" y="23" width="14" height="3.5" rx="1.75" fill="currentColor" fill-opacity=".7"/></svg>`,
+  bot:  `<svg viewBox="0 0 36 36" width="100%" height="100%" fill="none" aria-hidden="true"><rect x="8" y="10" width="20" height="16" rx="5" fill="currentColor" fill-opacity=".8"/><circle cx="13" cy="18" r="2.5" fill="#fff"/><circle cx="23" cy="18" r="2.5" fill="#fff"/><rect x="13" y="22" width="10" height="2" rx="1" fill="#fff" fill-opacity=".6"/><rect x="17" y="6" width="2" height="4" rx="1" fill="currentColor" fill-opacity=".7"/></svg>`,
+};
+const avatarSvg = AVATAR_SVG_MAP[avatarType] ?? AVATAR_SVG_MAP['bot'];
+---
+<Layout title={`${bizName} — Chat`}>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <style is:global>
+    body {
+      font-family: 'Outfit', sans-serif;
+      background-color: #080808;
+      color: #f3f4f6;
+    }
+    
+    /* Custom Scrollbar for premium feel */
+    #chat-messages::-webkit-scrollbar {
+      width: 5px;
+    }
+    #chat-messages::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    #chat-messages::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+    }
+    #chat-messages::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Message Entry Animation */
+    .message-enter {
+      animation: slideInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes slideInUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+  </style>
+
+  <div
+    id="app"
+    class="flex flex-col h-dvh max-w-lg mx-auto relative overflow-hidden"
+    data-business-id={businessId}
+    data-session-id={sessionId}
+    data-greeting={greeting}
+    style="background: radial-gradient(circle at top, rgba(255,255,255,0.02) 0%, transparent 100%), #0c0c0c;"
+  >
+    <!-- Header (Premium Glassmorphic) -->
+    <header class="flex items-center gap-3 px-4 py-3 border-b shrink-0 sticky top-0 z-10"
+      style="background: rgba(15, 15, 15, 0.75); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-color: rgba(255, 255, 255, 0.06);">
+      <div
+        class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 overflow-hidden"
+        style={`color:${avatarColor}; background:${avatarColor}12; border:1.5px solid ${avatarColor}33;`}
+        set:html={avatarSvg}
+      />
+      <div class="min-w-0 flex-1">
+        <h1 class="text-sm font-semibold leading-tight text-white tracking-wide truncate">{botName}</h1>
+        <p class="text-[11px] text-gray-400 flex items-center gap-1.5 font-medium">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+          {bizName} · Online
+        </p>
+      </div>
+      <div class="shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-white/5" style={`background:${avatarColor}10`}>
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" style={`color:${avatarColor}`} aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+      </div>
+    </header>
+
+    <!-- Messages Container -->
+    <main id="chat-messages" class="flex-1 overflow-y-auto px-4 py-5 space-y-4 scroll-smooth" aria-live="polite" aria-relevant="additions"></main>
+
+    <!-- Input bar -->
+    <footer class="px-3 pb-4 pt-2 border-t shrink-0" style="border-color: rgba(255, 255, 255, 0.06); background: rgba(12, 12, 12, 0.95);">
+      <div class="flex items-end gap-2">
+        <div class="flex-1">
+          <textarea 
+            id="chat-input" 
+            name="message"
+            rows="1" 
+            placeholder="Type your message (e.g. hello)…"
+            autocomplete="off"
+            spellcheck="true"
+            class="w-full resize-none rounded-xl border bg-[#141414] px-4 py-2.5 text-sm text-gray-200
+                   focus:border-primary-deep focus:ring-1 focus:ring-primary-deep focus:outline-none 
+                   leading-relaxed max-h-28 overflow-y-auto transition-all"
+            style={`border-color: rgba(255, 255, 255, 0.08);`}
+          ></textarea>
+        </div>
+        <button id="send-btn"
+          class="shrink-0 w-10 h-10 rounded-xl text-white flex items-center justify-center transition-all hover:scale-105 active:scale-95 disabled:opacity-40"
+          style={`background: linear-gradient(135deg, ${avatarColor}, #ff8105); box-shadow: 0 4px 12px ${avatarColor}33;`}
+          aria-label="Send message">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+          </svg>
+        </button>
+      </div>
+      <p class="text-center text-[10px] text-gray-500 mt-2 tracking-wide font-medium">
+        Powered by <a href="/" class="text-primary hover:underline" translate="no">Sapphire AI</a>
+      </p>
+    </footer>
+  </div>
+
+  <script>
+    import '../scripts/app.ts';
+  </script>
+</Layout>

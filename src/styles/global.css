@@ -1,36 +1,58 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #fa520f;
-  --color-primary-deep: #cc3a05;
-  --color-cream: #1a1a1a;
-  --color-cream-light: #222222;
-  --color-cream-deeper: #2a2a2a;
-  --color-beige-deep: #333333;
-  --color-ink: #f0f0f0;
-  --color-ink-tint: #cccccc;
-  --color-slate: #aaaaaa;
-  --color-steel: #888888;
-  --color-stone: #666666;
-  --color-muted: #555555;
-  --color-hairline: #2a2a2a;
-  --color-hairline-soft: #222222;
-  --color-canvas: #0d0d0d;
-  --color-surface: #111111;
-  --color-surface-code: #1c1c1e;
-  --color-sunshine-300: #ffd06a;
-  --color-sunshine-500: #ffb83e;
-  --color-sunshine-700: #ffa110;
-  --color-sunshine-800: #ff8105;
+  /* ── Brand ─────────────────────────────────────────────────────────── */
+  --color-primary:        #fa520f;
+  --color-primary-deep:   #cc3a05;
+
+  /* ── Dark-mode surfaces (keep the existing dark palette) ───────────── */
+  --color-canvas:         #0d0d0d;
+  --color-surface:        #111111;
+  --color-surface-code:   #1c1c1e;
+
+  /* ── Warm accent (used sparingly for banners/badges) ───────────────── */
+  --color-cream:          #1a1a1a;
+  --color-cream-light:    #222222;
+  --color-cream-deeper:   #2a2a2a;
+  --color-beige-deep:     #333333;
+
+  /* ── Text ──────────────────────────────────────────────────────────── */
+  --color-ink:            #f0f0f0;
+  --color-ink-tint:       #cccccc;
+  --color-slate:          #aaaaaa;
+  --color-steel:          #888888;
+  --color-stone:          #666666;
+  --color-muted:          #555555;
+
+  /* ── Borders ───────────────────────────────────────────────────────── */
+  --color-hairline:       #2a2a2a;
+  --color-hairline-soft:  #222222;
+  --color-hairline-strong:#3a3a3a;
+
+  /* ── Accent spectrum (sunset palette) ─────────────────────────────── */
+  --color-sunshine-300:   #ffd06a;
+  --color-sunshine-500:   #ffb83e;
+  --color-sunshine-700:   #ffa110;
+  --color-sunshine-800:   #ff8105;
   --color-yellow-saturated: #ffd900;
 
+  /* ── Typography ────────────────────────────────────────────────────── */
   --font-display: 'PP Editorial Old', 'Times New Roman', Georgia, serif;
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+  --font-sans:    'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono:    'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
 
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  /* ── Radius ────────────────────────────────────────────────────────── */
+  --radius-sm:   6px;
+  --radius-md:   8px;
+  --radius-lg:   12px;
+  --radius-xl:   16px;
   --radius-full: 9999px;
 }
+
+/* Scrollbar styling */
+::-webkit-scrollbar       { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #333; border-radius: 9999px; }
+
+/* Smooth scroll for chat containers */
+.scroll-smooth { scroll-behavior: smooth; }

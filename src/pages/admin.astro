@@ -1,0 +1,1423 @@
+---
+import Layout from '../layouts/Layout.astro';
+import '../styles/global.css';
+import { isAuthenticated } from './api/auth';
+if (!isAuthenticated(Astro.request)) {
+  return Astro.redirect('/admin/login');
+}
+---
+<Layout title="Sapphire AI — Admin">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+  
+  :global(body) {
+    font-family: 'Outfit', sans-serif;
+  }
+  
+  .nav-link { color: rgba(255,255,255,.35); transition: color .15s, background-color .15s; }
+  .nav-link:hover { color: rgba(255,255,255,.7); background: rgba(255,255,255,.04); }
+  .nav-link.active { color: #fa520f; background: rgba(250,82,15,.1); }
+  .nav-link.active .nav-icon { background: rgba(250,82,15,.15); }
+  .nav-icon { transition: background-color .15s; }
+  .nav-link:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(250,82,15,.4); }
+  
+  .stat-card { background: linear-gradient(135deg,#161616 0%,#111 100%); border: 1px solid rgba(255,255,255,.06); transition: transform .2s ease, border-color .2s ease; }
+  .stat-card:hover { transform: translateY(-2px); border-color: rgba(250,82,15,.3); }
+  
+  .form-input {
+    width:100%; border-radius:.5rem; border:1px solid rgba(255,255,255,.08);
+    background:#111; padding:.5rem .75rem; font-size:.875rem; color:#f0f0f0;
+    outline:none; transition:border-color .15s, box-shadow .15s;
+  }
+  .form-input:focus-visible { border-color:#fa520f; box-shadow: 0 0 0 2px rgba(250,82,15,.15); }
+  .form-input::placeholder { color:#555; }
+  select.form-input option { background:#111; }
+  .panel-enter { transform: translateX(0) !important; }
+  .modal-backdrop { background: rgba(0,0,0,.75); backdrop-filter: blur(4px); }
+  
+  .avatar-card { border:2px solid rgba(255,255,255,.08); border-radius:.75rem; cursor:pointer; transition:border-color .15s,transform .15s,background-color .15s; background:rgba(255,255,255,.03); }
+  .avatar-card:hover { border-color:rgba(250,82,15,.4); transform:translateY(-2px); }
+  .avatar-card.selected { border-color:#fa520f; background:rgba(250,82,15,.1); }
+  
+  .color-swatch { width:28px; height:28px; border-radius:50%; border:3px solid transparent; cursor:pointer; transition:border-color .15s, transform .15s; }
+  .color-swatch:hover { transform:scale(1.12); }
+  .color-swatch.selected { border-color:#fff; }
+  
+  .pos-btn { border:2px solid rgba(255,255,255,.08); border-radius:.625rem; cursor:pointer; transition:border-color .15s, background-color .15s, transform .15s; background:rgba(255,255,255,.03); padding:.5rem; display:flex; flex-direction:column; align-items:center; gap:.25rem; }
+  .pos-btn:hover { border-color:rgba(250,82,15,.4); background:rgba(250,82,15,.05); }
+  .pos-btn.selected { border-color:#fa520f; background:rgba(250,82,15,.12); }
+  .pos-dot { width:8px; height:8px; border-radius:50%; background:#fa520f; position:absolute; }
+  
+  .chat-row { transition: background-color .12s; }
+  .chat-row:hover { background: rgba(255,255,255,.03); }
+  .chat-row.active { background: rgba(250,82,15,.08); border-left-color:#fa520f !important; }
+  
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.16); }
+</style>
+
+<div class="flex h-dvh overflow-hidden bg-[#0d0d0d] text-[#f0f0f0]">
+
+<!-- ── SIDEBAR ─────────────────────────────────────────────── -->
+<aside class="w-58 shrink-0 flex flex-col" style="width:232px;background:#090909;border-right:1px solid rgba(255,255,255,.06)">
+  <!-- Brand -->
+  <div class="px-5 pt-6 pb-5" style="border-bottom:1px solid rgba(255,255,255,.06)">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-white"
+        style="background:linear-gradient(135deg,#fa520f,#ff8105);box-shadow:0 4px 16px rgba(250,82,15,.4)">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+        </svg>
+      </div>
+      <div><p class="text-sm font-bold text-white">Sapphire AI</p><p class="text-[10px] font-semibold uppercase tracking-widest" style="color:rgba(255,255,255,.25)">Admin Panel</p></div>
+    </div>
+  </div>
+  <!-- Nav -->
+  <nav class="flex-1 px-3 py-4 space-y-0.5">
+    <button class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-left" data-tab="home" aria-label="Home Dashboard">
+      <span class="nav-icon w-7 h-7 rounded-md flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      </span>Home
+    </button>
+    <button class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-left" data-tab="leads" aria-label="Leads Overview">
+      <span class="nav-icon w-7 h-7 rounded-md flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0"/></svg>
+      </span>Leads
+      <span id="leads-badge" class="ml-auto hidden text-[10px] font-bold text-white px-1.5 py-0.5 rounded-full" style="background:#fa520f;min-width:1.25rem;text-align:center"></span>
+    </button>
+    <button class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-left" data-tab="chats" aria-label="Conversation Logs">
+      <span class="nav-icon w-7 h-7 rounded-md flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+      </span>Chats
+    </button>
+    <button class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-left" data-tab="businesses" aria-label="Business Profiles">
+      <span class="nav-icon w-7 h-7 rounded-md flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+      </span>Business
+    </button>
+    <button class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-left" data-tab="visitors" aria-label="Visitor Stats">
+      <span class="nav-icon w-7 h-7 rounded-md flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+      </span>Visitors
+      <span id="visitors-badge" class="ml-auto hidden text-[10px] font-bold text-white px-1.5 py-0.5 rounded-full" style="background:#6366f1;min-width:1.25rem;text-align:center"></span>
+    </button>
+    <button class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-left" data-tab="settings" aria-label="Settings Page">
+      <span class="nav-icon w-7 h-7 rounded-md flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+      </span>Settings
+    </button>
+  </nav>
+  <!-- Sign out -->
+  <div class="px-3 pb-5" style="border-top:1px solid rgba(255,255,255,.06);padding-top:.75rem">
+    <button id="logout-btn" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors" style="color:rgba(255,255,255,.3)" onmouseover="this.style.color='rgba(255,255,255,.7)'" onmouseout="this.style.color='rgba(255,255,255,.3)'" aria-label="Sign Out">
+      <span class="w-7 h-7 rounded-md flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+      </span>Sign out
+    </button>
+  </div>
+</aside>
+
+<!-- ── MAIN ────────────────────────────────────────────────── -->
+<div class="flex-1 flex flex-col overflow-hidden">
+  <!-- Topbar -->
+  <header class="shrink-0 h-14 flex items-center justify-between px-6" style="border-bottom:1px solid rgba(255,255,255,.06);background:rgba(9,9,9,.8)">
+    <h1 id="page-title" class="text-sm font-semibold text-white"></h1>
+    <div id="topbar-actions" class="flex items-center gap-2"></div>
+  </header>
+
+  <main class="flex-1 overflow-hidden relative">
+
+    <!-- ══ HOME TAB ══════════════════════════════════════════ -->
+    <div id="tab-home" class="tab-panel hidden h-full overflow-y-auto p-6 space-y-5">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="stat-card rounded-xl p-5 space-y-2" style="border:1px solid rgba(255,255,255,.06)">
+          <p class="text-[11px] font-semibold uppercase tracking-widest" style="color:rgba(255,255,255,.3)">Total Chats</p>
+          <p id="stat-chats" class="text-3xl font-bold text-white">—</p>
+          <p class="text-[11px]" style="color:rgba(255,255,255,.3)">All time</p>
+        </div>
+        <div class="stat-card rounded-xl p-5 space-y-2" style="border:1px solid rgba(250,82,15,.2)">
+          <p class="text-[11px] font-semibold uppercase tracking-widest" style="color:rgba(250,82,15,.6)">Leads Captured</p>
+          <p id="stat-leads" class="text-3xl font-bold" style="color:#fa520f">—</p>
+          <p class="text-[11px]" style="color:rgba(255,255,255,.3)">All time</p>
+        </div>
+        <div class="stat-card rounded-xl p-5 space-y-2" style="border:1px solid rgba(74,222,128,.2)">
+          <p class="text-[11px] font-semibold uppercase tracking-widest" style="color:rgba(74,222,128,.6)">Active Now</p>
+          <p id="stat-active" class="text-3xl font-bold" style="color:#4ade80">—</p>
+          <p class="text-[11px]" style="color:rgba(255,255,255,.3)">Last 15 min</p>
+        </div>
+        <div class="stat-card rounded-xl p-5 space-y-2" style="border:1px solid rgba(255,255,255,.06)">
+          <p class="text-[11px] font-semibold uppercase tracking-widest" style="color:rgba(255,255,255,.3)">Businesses</p>
+          <p id="stat-businesses" class="text-3xl font-bold text-white">—</p>
+          <p class="text-[11px]" style="color:rgba(255,255,255,.3)">Configured</p>
+        </div>
+      </div>
+      <!-- Chart -->
+      <div class="rounded-xl p-5 space-y-4" style="background:#111;border:1px solid rgba(255,255,255,.06)">
+        <p class="text-sm font-semibold text-white">Conversations — last 7 days</p>
+        <div id="chart-bars" class="flex items-end gap-2" style="height:80px"></div>
+      </div>
+      <!-- Per-business table -->
+      <div class="rounded-xl overflow-hidden" style="background:#111;border:1px solid rgba(255,255,255,.06)">
+        <div class="px-5 py-4" style="border-bottom:1px solid rgba(255,255,255,.06)">
+          <p class="text-sm font-semibold text-white">Per-business breakdown</p>
+        </div>
+        <table class="w-full text-sm">
+          <thead><tr style="border-bottom:1px solid rgba(255,255,255,.06)">
+            <th class="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">Business</th>
+            <th class="px-5 py-3 text-right text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">Chats</th>
+            <th class="px-5 py-3 text-right text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">Leads</th>
+            <th class="px-5 py-3 text-right text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">Live</th>
+          </tr></thead>
+          <tbody id="biz-breakdown"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ══ LEADS TAB ═════════════════════════════════════════ -->
+    <div id="tab-leads" class="tab-panel hidden h-full overflow-y-auto p-6 space-y-4">
+      <div class="flex items-center gap-3 flex-wrap">
+        <select id="leads-biz-filter" class="form-input" style="width:auto">
+          <option value="">All businesses</option>
+        </select>
+        <input id="leads-search" type="text" placeholder="Search name, email, phone…" class="form-input flex-1 min-w-48" />
+        <button id="export-leads-btn" class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+          style="border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.5)"
+          onmouseover="this.style.color='#fff'" onmouseout="this.style.color='rgba(255,255,255,.5)'">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Export CSV
+        </button>
+      </div>
+      <div class="rounded-xl overflow-hidden" style="background:#111;border:1px solid rgba(255,255,255,.06)">
+        <table class="w-full text-sm">
+          <thead><tr style="border-bottom:1px solid rgba(255,255,255,.06)">
+            <th class="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">Name</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">Email</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">Phone</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">Business</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">Context</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">Date</th>
+          </tr></thead>
+          <tbody id="leads-tbody"></tbody>
+        </table>
+        <div id="leads-empty" class="hidden py-14 text-center text-sm" style="color:rgba(255,255,255,.25)">No leads captured yet.</div>
+      </div>
+    </div>
+
+
+    <!-- ══ CHATS TAB ══════════════════════════════════════════ -->
+    <div id="tab-chats" class="tab-panel hidden" style="height:calc(100vh - 3.5rem)">
+      <div class="flex h-full">
+        <!-- List -->
+        <div class="flex flex-col shrink-0" style="width:280px;border-right:1px solid rgba(255,255,255,.06)">
+          <div class="p-3 space-y-2" style="border-bottom:1px solid rgba(255,255,255,.06)">
+            <select id="chats-biz-filter" class="form-input text-xs" style="padding:.375rem .625rem">
+              <option value="">All businesses</option>
+            </select>
+            <button id="dedup-btn" class="w-full text-xs py-1.5 rounded-lg font-medium transition-colors"
+              style="border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.4)"
+              onmouseover="this.style.color='#fa520f';this.style.borderColor='rgba(250,82,15,.4)'"
+              onmouseout="this.style.color='rgba(255,255,255,.4)';this.style.borderColor='rgba(255,255,255,.1)'">
+              🧹 Remove Duplicates
+            </button>
+          </div>
+          <div id="chat-list" class="flex-1 overflow-y-auto divide-y" style="divide-color:rgba(255,255,255,.04)"></div>
+        </div>
+        <!-- Detail -->
+        <div class="flex-1 flex flex-col overflow-hidden">
+          <div id="chat-detail-empty" class="flex-1 flex flex-col items-center justify-center gap-3">
+            <div class="w-14 h-14 rounded-2xl flex items-center justify-center" style="background:rgba(255,255,255,.04)">
+              <svg class="w-7 h-7" style="color:rgba(255,255,255,.2)" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+            </div>
+            <p class="text-sm" style="color:rgba(255,255,255,.25)">Select a conversation</p>
+          </div>
+          <div id="chat-detail-content" class="hidden flex-1 flex flex-col overflow-hidden">
+            <div class="shrink-0 px-5 py-3 flex items-center justify-between gap-3" style="border-bottom:1px solid rgba(255,255,255,.06)">
+              <div id="chat-detail-header" class="min-w-0"></div>
+              <button id="delete-chat-btn" class="shrink-0 text-xs px-3 py-1.5 rounded-lg font-medium transition-colors"
+                style="color:#f87171;border:1px solid rgba(248,113,113,.25)"
+                onmouseover="this.style.background='rgba(248,113,113,.08)'" onmouseout="this.style.background='transparent'">
+                Delete
+              </button>
+            </div>
+            <div id="chat-messages-view" class="flex-1 overflow-y-auto p-4 space-y-3 select-none"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ BUSINESSES TAB ════════════════════════════════════ -->
+    <div id="tab-businesses" class="tab-panel hidden h-full overflow-y-auto p-6 space-y-4">
+      <div id="businesses-list" class="space-y-3">
+        <p class="text-sm" style="color:rgba(255,255,255,.3)">Loading…</p>
+      </div>
+    </div>
+
+    <!-- ══ VISITORS TAB ══════════════════════════════════════ -->
+    <div id="tab-visitors" class="tab-panel hidden h-full overflow-y-auto p-6 space-y-4">
+      <div class="flex items-center gap-3 flex-wrap">
+        <p class="text-xs font-semibold uppercase tracking-widest" style="color:rgba(255,255,255,.3)">All website visitors who opened the chat</p>
+        <button id="refresh-visitors-btn" class="ml-auto text-xs px-3 py-1.5 rounded-lg font-medium transition-colors" style="border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.4)" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='rgba(255,255,255,.4)'">↻ Refresh</button>
+      </div>
+      <div class="rounded-xl overflow-hidden" style="background:#111;border:1px solid rgba(255,255,255,.06)">
+        <table class="w-full text-sm">
+          <thead><tr style="border-bottom:1px solid rgba(255,255,255,.06)">
+            <th class="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">Session</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">IP</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">Referrer</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">Browser</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style="color:rgba(255,255,255,.3)">First Seen</th>
+          </tr></thead>
+          <tbody id="visitors-tbody"></tbody>
+        </table>
+        <div id="visitors-empty" class="hidden py-14 text-center text-sm" style="color:rgba(255,255,255,.25)">No visitors yet.</div>
+      </div>
+    </div>
+
+    <!-- ══ SETTINGS TAB ═════════════════════════════════════ -->
+    <div id="tab-settings" class="tab-panel hidden h-full overflow-y-auto p-6">
+      <div class="max-w-2xl space-y-6">
+        <div class="rounded-xl p-5 space-y-3" style="background:#111;border:1px solid rgba(255,255,255,.06)">
+          <p class="text-sm font-bold text-white">Website Training Data</p>
+          <p class="text-xs" style="color:rgba(255,255,255,.3)">Enter your website URL to let the AI learn about your business. It will crawl up to 10 pages automatically.</p>
+          <div class="flex gap-2">
+            <input id="crawl-url" type="url" placeholder="https://yourbusiness.com" class="form-input flex-1" />
+            <button id="crawl-btn" class="text-sm font-semibold px-4 py-2 rounded-lg text-white shrink-0" style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1)">Fetch &amp; Train</button>
+          </div>
+          <p id="crawl-status" class="text-xs" style="color:rgba(255,255,255,.3)"></p>
+        </div>
+        <div class="rounded-xl p-5 space-y-2" style="background:rgba(248,113,113,.05);border:1px solid rgba(248,113,113,.15)">
+          <p class="text-sm font-bold" style="color:#f87171">Danger Zone</p>
+          <p class="text-xs" style="color:rgba(255,255,255,.3)">Permanently delete all conversations and leads data.</p>
+          <button id="danger-clear-btn" class="text-sm px-4 py-2 rounded-lg font-medium" style="color:#f87171;border:1px solid rgba(248,113,113,.25)" onmouseover="this.style.background='rgba(248,113,113,.08)'" onmouseout="this.style.background=''">Clear All Data</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div><!-- end main area -->
+</div><!-- end flex wrapper -->
+
+<!-- ══════════════════════════════════════════════════════════
+     BUSINESS SIDE PANEL (right drawer)
+═══════════════════════════════════════════════════════════ -->
+<div id="panel-overlay" class="hidden fixed inset-0 z-50" style="background:rgba(0,0,0,.7);backdrop-filter:blur(4px)"></div>
+<aside id="side-panel"
+  class="fixed top-0 right-0 z-50 h-full flex flex-col"
+  style="width:min(540px,100vw);background:#0f0f0f;border-left:1px solid rgba(255,255,255,.08);transform:translateX(100%);transition:transform .28s cubic-bezier(.4,0,.2,1)">
+
+  <!-- Panel header -->
+  <div class="shrink-0 px-6 py-5 flex items-center justify-between" style="border-bottom:1px solid rgba(255,255,255,.08)">
+    <h2 id="panel-title" class="text-base font-bold text-white">New Business</h2>
+    <button id="panel-close" class="w-8 h-8 rounded-lg flex items-center justify-center transition-colors"
+      style="color:rgba(255,255,255,.4);background:rgba(255,255,255,.06)"
+      onmouseover="this.style.background='rgba(255,255,255,.1)'" onmouseout="this.style.background='rgba(255,255,255,.06)'">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+  </div>
+
+  <!-- Panel body -->
+  <div class="flex-1 overflow-y-auto px-6 py-5">
+    <form id="biz-form" class="space-y-5" autocomplete="off">
+      <input type="hidden" id="f-bid" />
+
+      <!-- ①  BOT IDENTITY -->
+      <div class="rounded-xl p-4 space-y-4" style="background:rgba(250,82,15,.05);border:1px solid rgba(250,82,15,.15)">
+        <p class="text-xs font-bold uppercase tracking-widest" style="color:#fa520f">Bot Identity</p>
+
+        <!-- Live preview bubble -->
+        <div class="flex items-center gap-3 p-3 rounded-xl" style="background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.06)">
+          <div id="avatar-preview" class="w-12 h-12 rounded-full flex items-center justify-center shrink-0 overflow-hidden"
+            style="background:rgba(250,82,15,.2);border:2px solid rgba(250,82,15,.5)"></div>
+          <div>
+            <p id="botname-preview" class="text-sm font-semibold text-white">Sapphire</p>
+            <p class="text-xs flex items-center gap-1.5" style="color:rgba(255,255,255,.35)">
+              <span style="width:6px;height:6px;border-radius:50%;background:#4ade80;display:inline-block"></span>
+              AI Assistant · Online
+            </p>
+          </div>
+          <div class="ml-auto shrink-0">
+            <div class="w-10 h-10 rounded-full flex items-center justify-center" id="bubble-preview-btn"
+              style="background:linear-gradient(135deg,#fa520f,#ff8105);box-shadow:0 4px 14px rgba(250,82,15,.5)">
+              <svg width="18" height="18" fill="none" stroke="#fff" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">Bot Name</label>
+          <input id="f-botname" type="text" placeholder="e.g. Aria, Nova, Sapphire" class="form-input" value="Sapphire" />
+        </div>
+
+        <!-- Avatar cards -->
+        <div class="space-y-2">
+          <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">AI Avatar Style</label>
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" class="avatar-card p-2 flex flex-col items-center gap-1" data-avatar-type="girl">
+              <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+                <circle cx="18" cy="18" r="18" fill="#ec4899" fill-opacity=".15"/>
+                <circle cx="18" cy="13" r="6" fill="#ec4899" fill-opacity=".7"/>
+                <ellipse cx="18" cy="28" rx="8" ry="5" fill="#ec4899" fill-opacity=".5"/>
+                <path d="M12 12 Q11 8 15 9 Q18 5 21 9 Q25 8 24 12" fill="#ec4899" fill-opacity=".8"/>
+              </svg>
+              <span class="text-[10px] font-medium" style="color:rgba(255,255,255,.5)">AI Girl</span>
+            </button>
+            <button type="button" class="avatar-card p-2 flex flex-col items-center gap-1" data-avatar-type="boy">
+              <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+                <circle cx="18" cy="18" r="18" fill="#0ea5e9" fill-opacity=".15"/>
+                <circle cx="18" cy="13" r="6" fill="#0ea5e9" fill-opacity=".7"/>
+                <ellipse cx="18" cy="28" rx="8" ry="5" fill="#0ea5e9" fill-opacity=".5"/>
+                <rect x="13" y="7" width="10" height="4" rx="2" fill="#0ea5e9" fill-opacity=".8"/>
+              </svg>
+              <span class="text-[10px] font-medium" style="color:rgba(255,255,255,.5)">AI Boy</span>
+            </button>
+            <button type="button" class="avatar-card p-2 flex flex-col items-center gap-1" data-avatar-type="manager">
+              <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+                <circle cx="18" cy="18" r="18" fill="#8b5cf6" fill-opacity=".15"/>
+                <circle cx="18" cy="13" r="6" fill="#8b5cf6" fill-opacity=".7"/>
+                <ellipse cx="18" cy="28" rx="8" ry="5" fill="#8b5cf6" fill-opacity=".5"/>
+                <rect x="12" y="22" width="12" height="3" rx="1.5" fill="#8b5cf6" fill-opacity=".6"/>
+              </svg>
+              <span class="text-[10px] font-medium" style="color:rgba(255,255,255,.5)">Manager</span>
+            </button>
+            <button type="button" class="avatar-card p-2 flex flex-col items-center gap-1 selected" data-avatar-type="bot">
+              <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+                <circle cx="18" cy="18" r="18" fill="#fa520f" fill-opacity=".15"/>
+                <rect x="10" y="11" width="16" height="14" rx="4" fill="#fa520f" fill-opacity=".7"/>
+                <circle cx="14" cy="17" r="2" fill="#fff"/>
+                <circle cx="22" cy="17" r="2" fill="#fff"/>
+                <rect x="14" y="21" width="8" height="2" rx="1" fill="#fff" fill-opacity=".6"/>
+                <rect x="17" y="7" width="2" height="4" rx="1" fill="#fa520f" fill-opacity=".6"/>
+              </svg>
+              <span class="text-[10px] font-medium" style="color:rgba(255,255,255,.5)">AI Bot</span>
+            </button>
+          </div>
+          <input type="hidden" id="f-avatar-type" value="bot" />
+          <input type="hidden" id="f-avatar-emoji" value="🤖" />
+        </div>
+
+        <!-- Color picker -->
+        <div class="space-y-2">
+          <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">Brand Color</label>
+          <div class="flex flex-wrap gap-2 items-center">
+            <div class="color-swatch" data-color="#fa520f" style="background:#fa520f"></div>
+            <div class="color-swatch" data-color="#6366f1" style="background:#6366f1"></div>
+            <div class="color-swatch" data-color="#0ea5e9" style="background:#0ea5e9"></div>
+            <div class="color-swatch" data-color="#10b981" style="background:#10b981"></div>
+            <div class="color-swatch" data-color="#f59e0b" style="background:#f59e0b"></div>
+            <div class="color-swatch" data-color="#ec4899" style="background:#ec4899"></div>
+            <div class="color-swatch" data-color="#8b5cf6" style="background:#8b5cf6"></div>
+            <div class="color-swatch" data-color="#14b8a6" style="background:#14b8a6"></div>
+            <input type="color" id="f-avatar-color" value="#fa520f"
+              class="w-7 h-7 rounded-full cursor-pointer border-0 p-0"
+              style="background:none;outline:none" title="Custom color" />
+          </div>
+        </div>
+      </div>
+
+      <!-- ②  BUSINESS INFO -->
+      <div class="rounded-xl p-4 space-y-4" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)">
+        <p class="text-xs font-bold uppercase tracking-widest" style="color:rgba(255,255,255,.3)">Business Info</p>
+
+        <div class="space-y-1">
+          <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">Business Name <span style="color:#fa520f">*</span></label>
+          <input id="f-name" type="text" placeholder="e.g. Lunar Skincare" required class="form-input" />
+        </div>
+        <div class="space-y-1">
+          <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">What does your business do?</label>
+          <textarea id="f-description" rows="2" placeholder="Describe what you do and who your customers are" class="form-input" style="resize:none"></textarea>
+        </div>
+        <div class="space-y-1">
+          <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">Products / Services</label>
+          <textarea id="f-products" rows="2" placeholder="List key products or services (with prices if relevant)" class="form-input" style="resize:none"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">Owner Email</label>
+            <input id="f-owner-email" type="email" placeholder="you@yourbusiness.com" class="form-input" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">Owner Phone</label>
+            <input id="f-owner-phone" type="tel" placeholder="+91 98765 43210" class="form-input" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">Conversation Tone</label>
+            <select id="f-tone" class="form-input">
+              <option value="friendly">Friendly</option>
+              <option value="formal">Formal</option>
+              <option value="casual">Casual</option>
+            </select>
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">AI Provider</label>
+            <select id="f-provider" class="form-input">
+              <option value="groq">⚡ Groq — Free</option>
+              <option value="gemini">✨ Gemini — Free</option>
+              <option value="openai">🔵 OpenAI</option>
+              <option value="xai">⬛ xAI Grok</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">Opening Greeting</label>
+          <input id="f-greeting" type="text" placeholder="Hi! How can I help you today?" class="form-input" />
+          <p class="text-[11px]" style="color:rgba(255,255,255,.25)">First message visitors see when the chat opens.</p>
+        </div>
+        <div class="space-y-1">
+          <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">Objections &amp; How to Handle</label>
+          <textarea id="f-objections" rows="2" placeholder="e.g. 'Too expensive' → mention EMI and free returns" class="form-input" style="resize:none"></textarea>
+        </div>
+        <div class="space-y-1">
+          <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">Human Handoff Contact</label>
+          <input id="f-contact" type="text" placeholder="support@brand.com or +91 98765 43210" class="form-input" />
+          <p class="text-[11px]" style="color:rgba(255,255,255,.25)">Bot will share this when handing off to a real person.</p>
+        </div>
+      </div>
+
+      <!-- ③  WEBSITE & TRAINING -->
+      <div class="rounded-xl p-4 space-y-3" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)">
+        <p class="text-xs font-bold uppercase tracking-widest" style="color:rgba(255,255,255,.3)">Website &amp; Training</p>
+
+        <div class="space-y-1">
+          <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">Your Website URL</label>
+          <input id="f-website" type="url" placeholder="https://yourbusiness.com" class="form-input" />
+          <p class="text-[11px]" style="color:rgba(255,255,255,.25)">Used in your chatbot embed — visitors can be redirected here.</p>
+        </div>
+
+        <!-- Fetch & Train inline -->
+        <div class="rounded-lg p-3 space-y-2" style="background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.06)">
+          <p class="text-xs font-semibold" style="color:rgba(255,255,255,.5)">🧠 Train from Website</p>
+          <p class="text-[11px]" style="color:rgba(255,255,255,.3)">The AI will crawl up to 10 pages and learn about your business automatically.</p>
+          <button type="button" id="panel-crawl-btn"
+            class="text-xs font-semibold px-3 py-2 rounded-lg text-white w-full transition-colors"
+            style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1)"
+            onmouseover="this.style.background='rgba(255,255,255,.14)'" onmouseout="this.style.background='rgba(255,255,255,.08)'">
+            Fetch &amp; Train from Website
+          </button>
+          <p id="panel-crawl-status" class="text-[11px]" style="color:rgba(255,255,255,.3)"></p>
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-xs font-medium" style="color:rgba(255,255,255,.5)">Calendly Link</label>
+          <input id="f-calendly" type="url" placeholder="https://calendly.com/your-link" class="form-input" />
+          <p class="text-[11px]" style="color:rgba(255,255,255,.2)">Bot shares this when visitors ask to book a call.</p>
+        </div>
+      </div>
+
+      <!-- ④  WIDGET BUBBLE POSITION -->
+      <div class="rounded-xl p-4 space-y-3" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)">
+        <p class="text-xs font-bold uppercase tracking-widest" style="color:rgba(255,255,255,.3)">Widget Bubble Position</p>
+        <p class="text-[11px]" style="color:rgba(255,255,255,.25)">Choose where the chat bubble appears on your website.</p>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" class="pos-btn" data-pos="top-left">
+            <div style="width:48px;height:32px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);position:relative">
+              <div class="pos-dot" style="top:3px;left:3px"></div>
+            </div>
+            <span class="text-[10px] font-medium" style="color:rgba(255,255,255,.4)">Top Left</span>
+          </button>
+          <button type="button" class="pos-btn" data-pos="top-right">
+            <div style="width:48px;height:32px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);position:relative">
+              <div class="pos-dot" style="top:3px;right:3px"></div>
+            </div>
+            <span class="text-[10px] font-medium" style="color:rgba(255,255,255,.4)">Top Right</span>
+          </button>
+          <button type="button" class="pos-btn selected" data-pos="bottom-right">
+            <div style="width:48px;height:32px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);position:relative">
+              <div class="pos-dot" style="bottom:3px;right:3px"></div>
+            </div>
+            <span class="text-[10px] font-medium" style="color:rgba(255,255,255,.4)">Bottom Right</span>
+          </button>
+          <button type="button" class="pos-btn" data-pos="bottom-center">
+            <div style="width:48px;height:32px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);position:relative">
+              <div class="pos-dot" style="bottom:3px;left:50%;transform:translateX(-50%)"></div>
+            </div>
+            <span class="text-[10px] font-medium" style="color:rgba(255,255,255,.4)">Bottom Mid</span>
+          </button>
+          <button type="button" class="pos-btn" data-pos="bottom-left">
+            <div style="width:48px;height:32px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);position:relative">
+              <div class="pos-dot" style="bottom:3px;left:3px"></div>
+            </div>
+            <span class="text-[10px] font-medium" style="color:rgba(255,255,255,.4)">Bottom Left</span>
+          </button>
+        </div>
+        <input type="hidden" id="f-widget-position" value="bottom-right" />
+      </div>
+
+      <!-- ⑤  AI API KEYS -->
+      <div class="rounded-xl p-4 space-y-3" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-widest" style="color:rgba(255,255,255,.3)">AI API Keys</p>
+            <p class="text-[11px] mt-0.5" style="color:rgba(255,255,255,.25)">Add up to 7 keys — system rotates automatically when one hits quota.</p>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0" style="background:rgba(74,222,128,.1);color:#4ade80;border:1px solid rgba(74,222,128,.2)">Groq &amp; Gemini FREE</span>
+        </div>
+        <div id="panel-api-keys-list" class="space-y-2"></div>
+        <input type="text" id="f-apikey" placeholder="Paste your API key here" class="form-input" autocomplete="new-password" />
+        <button type="button" id="panel-add-key-btn" class="text-xs px-3 py-1.5 rounded-lg font-medium transition-colors" style="border:1px solid rgba(250,82,15,.3);color:#fa520f" onmouseover="this.style.background='rgba(250,82,15,.08)'" onmouseout="this.style.background=''">+ Add another key</button>
+      </div>
+
+      <!-- ⑥  INLINE EMBED CODE (shown after first save) -->
+      <div id="panel-embed-block" class="hidden rounded-xl p-4 space-y-3" style="background:rgba(74,222,128,.04);border:1px solid rgba(74,222,128,.2)">
+        <div class="flex items-center gap-2">
+          <div class="w-5 h-5 rounded-full flex items-center justify-center shrink-0" style="background:rgba(74,222,128,.2)">
+            <svg class="w-3 h-3" style="color:#4ade80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+          </div>
+          <p class="text-xs font-bold" style="color:#4ade80">Chatbot saved! Your embed code is ready.</p>
+        </div>
+        <p class="text-[11px]" style="color:rgba(255,255,255,.35)">Paste this snippet just before <code style="background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px">&lt;/body&gt;</code> on any webpage.</p>
+        <pre id="panel-embed-code"
+          class="rounded-xl p-3 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap break-all leading-relaxed select-all"
+          style="background:#070707;border:1px solid rgba(255,255,255,.08);color:#a3e635"></pre>
+        <div class="flex gap-2">
+          <button type="button" id="panel-copy-embed-btn"
+            class="flex-1 py-2 rounded-lg text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+            style="background:linear-gradient(135deg,#fa520f,#ff8105);box-shadow:0 4px 12px rgba(250,82,15,.3)">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            Copy Code
+          </button>
+          <button type="button" id="panel-test-btn"
+            class="px-3 py-2 rounded-lg text-xs font-medium transition-colors"
+            style="border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.5)"
+            onmouseover="this.style.color='#fff'" onmouseout="this.style.color='rgba(255,255,255,.5)'">
+            Test Chat
+          </button>
+        </div>
+      </div>
+
+    </form>
+  </div>
+
+
+
+  <!-- Panel footer -->
+  <div class="shrink-0 px-6 py-4 flex items-center gap-3" style="border-top:1px solid rgba(255,255,255,.08)">
+    <button id="delete-biz-btn" class="hidden text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+      style="color:#f87171;border:1px solid rgba(248,113,113,.25)"
+      onmouseover="this.style.background='rgba(248,113,113,.08)'" onmouseout="this.style.background='transparent'">
+      Delete
+    </button>
+    <div class="flex gap-3 ml-auto">
+      <button id="cancel-btn" class="text-sm px-4 py-2 rounded-lg transition-colors"
+        style="color:rgba(255,255,255,.4);border:1px solid rgba(255,255,255,.1)"
+        onmouseover="this.style.color='#fff'" onmouseout="this.style.color='rgba(255,255,255,.4)'">
+        Cancel
+      </button>
+      <button id="save-biz-btn"
+        class="text-sm font-semibold px-6 py-2 rounded-lg text-white flex items-center gap-2"
+        style="background:linear-gradient(135deg,#fa520f,#ff8105);box-shadow:0 4px 12px rgba(250,82,15,.35)">
+        <svg class="w-4 h-4" id="save-spinner" style="display:none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12a8 8 0 018-8v8z"/></svg>
+        Save &amp; Get Embed Code
+      </button>
+    </div>
+  </div>
+</aside>
+
+<!-- ══════════════════════════════════════════════════════════
+     EMBED CODE MODAL
+═══════════════════════════════════════════════════════════ -->
+<div id="embed-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center px-4 modal-backdrop">
+  <div class="w-full max-w-lg rounded-2xl p-6 space-y-4" style="background:#0f0f0f;border:1px solid rgba(255,255,255,.1);box-shadow:0 24px 64px rgba(0,0,0,.6)">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 mb-1">
+          <div class="w-6 h-6 rounded-lg flex items-center justify-center" style="background:rgba(74,222,128,.15)">
+            <svg class="w-3.5 h-3.5" style="color:#4ade80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+          </div>
+          <p class="text-sm font-bold text-white">Chatbot saved!</p>
+        </div>
+        <p class="text-xs" style="color:rgba(255,255,255,.4)">Paste this snippet before <code style="background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px">&lt;/body&gt;</code> on any webpage.</p>
+      </div>
+      <button id="embed-modal-close" class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors"
+        style="color:rgba(255,255,255,.4);background:rgba(255,255,255,.06)"
+        onmouseover="this.style.background='rgba(255,255,255,.1)'" onmouseout="this.style.background='rgba(255,255,255,.06)'">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <pre id="embed-code-block"
+      class="rounded-xl p-4 text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all select-all leading-relaxed"
+      style="background:#070707;border:1px solid rgba(255,255,255,.08);color:#a3e635"></pre>
+    <div class="flex gap-3">
+      <button id="copy-embed-btn"
+        class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2"
+        style="background:linear-gradient(135deg,#fa520f,#ff8105);box-shadow:0 4px 12px rgba(250,82,15,.35)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+        Copy Code
+      </button>
+      <button id="test-embed-btn"
+        class="px-4 py-2.5 rounded-xl text-sm font-medium transition-colors"
+        style="border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.5)"
+        onmouseover="this.style.color='#fff'" onmouseout="this.style.color='rgba(255,255,255,.5)'">
+        Test Chat
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+// ── HELPERS ────────────────────────────────────────────────
+function esc(s:string){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function fmtDate(ts:number){return ts?new Date(ts).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'—';}
+function fmtTime(ts:number){return ts?new Date(ts).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}):'—';}
+
+// ── NAV ────────────────────────────────────────────────────
+const TABS:Record<string,string>={home:'Home',leads:'Leads',chats:'Chats',businesses:'Business',visitors:'Visitors',settings:'Settings'};
+const pageTitle=document.getElementById('page-title')!;
+
+function switchTab(name:string){
+  document.querySelectorAll('.tab-panel').forEach(el=>el.classList.add('hidden'));
+  document.querySelectorAll('.nav-link').forEach(el=>{
+    const a=(el as HTMLElement).dataset.tab===name;
+    el.classList.toggle('active',a);
+  });
+  const panel=document.getElementById(`tab-${name}`);
+  if(panel){panel.classList.remove('hidden');}
+  pageTitle.textContent=TABS[name]||'';
+  if(name==='home')loadHome();
+  if(name==='leads')loadLeads();
+  if(name==='chats')loadChats();
+  if(name==='businesses')loadBusinesses();
+  if(name==='visitors')loadVisitors();
+  if(name==='settings')loadSettings();
+}
+
+document.querySelectorAll('.nav-link').forEach(btn=>
+  btn.addEventListener('click',()=>switchTab((btn as HTMLElement).dataset.tab!)));
+
+document.getElementById('logout-btn')!.addEventListener('click',async()=>{
+  await fetch('/api/auth',{method:'DELETE'});
+  window.location.href='/admin/login';
+});
+
+// ── HOME ───────────────────────────────────────────────────
+async function loadHome(){
+  const data=await fetch('/api/stats').then(r=>r.json());
+  document.getElementById('stat-chats')!.textContent=data.totalChats??'0';
+  document.getElementById('stat-leads')!.textContent=data.totalLeads??'0';
+  document.getElementById('stat-active')!.textContent=data.activeSessions??'0';
+  document.getElementById('stat-businesses')!.textContent=data.totalBusinesses??'0';
+
+  // bar chart
+  const chartEl=document.getElementById('chart-bars')!;
+  const byDay=data.chatsByDay as Record<string,number>||{};
+  const days:string[]=[];
+  for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d.toISOString().slice(0,10));}
+  const max=Math.max(...days.map(d=>byDay[d]||0),1);
+  chartEl.innerHTML=days.map(d=>{
+    const v=byDay[d]||0;const pct=Math.round((v/max)*100);
+    return`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
+      <span style="font-size:10px;color:rgba(255,255,255,.3)">${v||''}</span>
+      <div style="width:100%;border-radius:3px 3px 0 0;background:rgba(250,82,15,.7);height:${Math.max(pct,3)}%"></div>
+      <span style="font-size:10px;color:rgba(255,255,255,.3)">${d.slice(5)}</span>
+    </div>`;
+  }).join('');
+
+  // per-business table
+  const tbody=document.getElementById('biz-breakdown')!;
+  tbody.innerHTML=(data.perBusiness??[]).map((b:any)=>`
+    <tr style="border-bottom:1px solid rgba(255,255,255,.04)">
+      <td class="px-5 py-3 text-sm font-medium text-white">${esc(b.name)}</td>
+      <td class="px-5 py-3 text-right text-sm" style="color:rgba(255,255,255,.4)">${b.chats}</td>
+      <td class="px-5 py-3 text-right text-sm font-semibold" style="color:#fa520f">${b.leads}</td>
+      <td class="px-5 py-3 text-right text-sm">${b.active>0
+        ?`<span style="color:#4ade80;display:inline-flex;align-items:center;gap:4px"><span style="width:6px;height:6px;border-radius:50%;background:#4ade80;display:inline-block;animation:pulse 2s infinite"></span>${b.active}</span>`
+        :`<span style="color:rgba(255,255,255,.2)">0</span>`}</td>
+    </tr>`).join('')||`<tr><td colspan="4" class="px-5 py-8 text-center text-sm" style="color:rgba(255,255,255,.2)">No data yet</td></tr>`;
+}
+
+// ── LEADS ──────────────────────────────────────────────────
+let allLeads:any[]=[];
+let bizMap:Record<string,string>={};
+
+async function loadLeads(){
+  const bizData=await fetch('/api/businesses').then(r=>r.json()) as any[];
+  bizMap={};
+  bizData.forEach((b:any)=>{bizMap[b.businessId]=b.name;});
+
+  const filter=document.getElementById('leads-biz-filter') as HTMLSelectElement;
+  const prev=filter.value;
+  filter.innerHTML='<option value="">All businesses</option>'+
+    bizData.map((b:any)=>`<option value="${b.businessId}">${esc(b.name)}</option>`).join('');
+  filter.value=prev;
+
+  allLeads=await fetch('/api/leads'+(filter.value?`?businessId=${filter.value}`:'')).then(r=>r.json());
+  const badge=document.getElementById('leads-badge')!;
+  if(allLeads.length>0){badge.textContent=String(allLeads.length);badge.classList.remove('hidden');}
+  renderLeads();
+}
+
+function renderLeads(){
+  const search=(document.getElementById('leads-search') as HTMLInputElement).value.toLowerCase();
+  const biz=(document.getElementById('leads-biz-filter') as HTMLSelectElement).value;
+  const tbody=document.getElementById('leads-tbody')!;
+  const empty=document.getElementById('leads-empty')!;
+  const rows=allLeads.filter(l=>{
+    if(biz&&l.businessId!==biz)return false;
+    if(search){const h=`${l.name||''} ${l.email||''} ${l.phone||''} ${l.context||''}`.toLowerCase();if(!h.includes(search))return false;}
+    return true;
+  });
+  if(!rows.length){tbody.innerHTML='';empty.classList.remove('hidden');return;}
+  empty.classList.add('hidden');
+  tbody.innerHTML=rows.map(l=>`
+    <tr style="border-bottom:1px solid rgba(255,255,255,.04)" onmouseover="this.style.background='rgba(255,255,255,.02)'" onmouseout="this.style.background=''">
+      <td class="px-5 py-3 text-sm font-medium text-white">${esc(l.name||'—')}</td>
+      <td class="px-5 py-3 text-sm" style="color:rgba(255,255,255,.5)">${esc(l.email||'—')}</td>
+      <td class="px-5 py-3 text-sm" style="color:rgba(255,255,255,.5)">${esc(l.phone||'—')}</td>
+      <td class="px-5 py-3 text-xs" style="color:rgba(255,255,255,.4)">${esc(bizMap[l.businessId]||'—')}</td>
+      <td class="px-5 py-3 text-xs max-w-xs"><p class="truncate" style="color:rgba(255,255,255,.35)">${esc(l.context||'—')}</p></td>
+      <td class="px-5 py-3 text-xs whitespace-nowrap" style="color:rgba(255,255,255,.3)">${fmtDate(l.createdAt)}</td>
+    </tr>`).join('');
+}
+
+document.getElementById('leads-biz-filter')!.addEventListener('change',loadLeads);
+document.getElementById('leads-search')!.addEventListener('input',renderLeads);
+document.getElementById('export-leads-btn')!.addEventListener('click',()=>{
+  const rows=[['Name','Email','Phone','Business','Context','Date']];
+  allLeads.forEach(l=>rows.push([l.name||'',l.email||'',l.phone||'',bizMap[l.businessId]||'',l.context||'',fmtDate(l.createdAt)]));
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download=`leads-${new Date().toISOString().slice(0,10)}.csv`;a.click();
+});
+
+// ── CHATS ──────────────────────────────────────────────────
+let allConvos:any[]=[];
+let activeSess:string|null=null;
+
+async function loadChats(){
+  const bizData=await fetch('/api/businesses').then(r=>r.json()) as any[];
+  const cf=document.getElementById('chats-biz-filter') as HTMLSelectElement;
+  const prev=cf.value;
+  cf.innerHTML='<option value="">All businesses</option>'+
+    bizData.map((b:any)=>`<option value="${b.businessId}">${esc(b.name)}</option>`).join('');
+  cf.value=prev;
+  const qp=new URLSearchParams();if(cf.value)qp.set('businessId',cf.value);
+  allConvos=await fetch('/api/conversations?'+qp).then(r=>r.json());
+  renderChatList();
+}
+
+function renderChatList(){
+  const el=document.getElementById('chat-list')!;
+  if(!allConvos.length){
+    el.innerHTML='<p class="px-4 py-8 text-center text-xs" style="color:rgba(255,255,255,.25)">No conversations yet.</p>';
+    return;
+  }
+  el.innerHTML=allConvos.map(c=>{
+    const last=c.messages?.at(-1);
+    const preview=last?.content?.slice(0,55)||'No messages';
+    const active=c.sessionId===activeSess;
+    return`<div class="chat-row px-4 py-3 cursor-pointer border-l-2 ${active?'active':'border-transparent'}"
+      data-session="${c.sessionId}">
+      <div class="flex items-start justify-between gap-2">
+        <p class="text-xs font-semibold truncate text-white">${esc(c.email||c.sessionId.slice(0,14)+'…')}</p>
+        <p class="text-[10px] shrink-0" style="color:rgba(255,255,255,.25)">${fmtDate(c.updatedAt)}</p>
+      </div>
+      <p class="text-[11px] truncate mt-0.5" style="color:rgba(255,255,255,.35)">${esc(preview)}</p>
+      <div class="flex gap-2 mt-1">
+        <span class="text-[10px]" style="color:rgba(255,255,255,.25)">${c.messages?.length??0} msgs</span>
+        ${c.email?`<span class="text-[10px]" style="color:#fa520f">● Lead</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('.chat-row').forEach(row=>
+    row.addEventListener('click',()=>openChat((row as HTMLElement).dataset.session!)));
+}
+
+async function openChat(sessionId:string){
+  activeSess=sessionId;
+  renderChatList();
+  const conv=await fetch(`/api/conversations?sessionId=${sessionId}`).then(r=>r.json());
+  const emptyEl=document.getElementById('chat-detail-empty')!;
+  const contentEl=document.getElementById('chat-detail-content')!;
+  const headerEl=document.getElementById('chat-detail-header')!;
+  const msgsEl=document.getElementById('chat-messages-view')!;
+  const delBtn=document.getElementById('delete-chat-btn')!;
+  emptyEl.classList.add('hidden');
+  contentEl.classList.remove('hidden');
+  headerEl.innerHTML=`
+    <p class="text-sm font-semibold text-white truncate">${esc(conv.email||'Anonymous visitor')}</p>
+    <p class="text-xs" style="color:rgba(255,255,255,.3)">${fmtDate(conv.createdAt)} · ${conv.messages?.length??0} messages</p>`;
+  msgsEl.innerHTML=(conv.messages??[]).map((m:any)=>{
+    const ai=m.role==='assistant';
+    return`<div style="display:flex;justify-content:${ai?'flex-start':'flex-end'}">
+      <div style="max-width:75%;display:flex;flex-direction:column;gap:3px">
+        <div style="padding:8px 12px;font-size:12px;line-height:1.6;border-radius:12px;
+          ${ai?'background:#1a1a1a;border:1px solid rgba(255,255,255,.07);border-top-left-radius:3px'
+              :'background:rgba(250,82,15,.18);border-top-right-radius:3px'}">${esc(m.content)}</div>
+        <p style="font-size:10px;color:rgba(255,255,255,.25);${ai?'':'text-align:right'}">${fmtTime(m.time)}</p>
+      </div>
+    </div>`;
+  }).join('');
+  msgsEl.scrollTop=msgsEl.scrollHeight;
+  msgsEl.addEventListener('copy',e=>e.preventDefault());
+  msgsEl.addEventListener('contextmenu',e=>e.preventDefault());
+  delBtn.onclick=async()=>{
+    if(!confirm('Delete this conversation?'))return;
+    await fetch('/api/conversations',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId})});
+    activeSess=null;contentEl.classList.add('hidden');emptyEl.classList.remove('hidden');loadChats();
+  };
+}
+
+document.getElementById('chats-biz-filter')!.addEventListener('change',loadChats);
+document.getElementById('dedup-btn')!.addEventListener('click',async()=>{
+  const cf=document.getElementById('chats-biz-filter') as HTMLSelectElement;
+  const qp=new URLSearchParams({dedup:'true'});if(cf.value)qp.set('businessId',cf.value);
+  const data=await fetch('/api/conversations?'+qp).then(r=>r.json());
+  const dups:string[]=data.duplicateSessions||[];
+  if(!dups.length){alert('✅ No duplicate conversations found.');return;}
+  if(!confirm(`Found ${dups.length} duplicate(s). Delete them?`))return;
+  await fetch('/api/conversations',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionIds:dups})});
+  alert(`🗑 Deleted ${dups.length} duplicate(s).`);
+  loadChats();
+});
+
+// ── BUSINESSES ─────────────────────────────────────────────
+let editId:string|null=null;
+const panel=document.getElementById('side-panel')!;
+const overlay=document.getElementById('panel-overlay')!;
+
+function openPanel(){
+  panel.style.transform='translateX(0)';
+  overlay.classList.remove('hidden');
+  document.body.style.overflow='hidden';
+}
+function closePanel(){
+  panel.style.transform='translateX(100%)';
+  overlay.classList.add('hidden');
+  document.body.style.overflow='';
+  editId=null;
+  (document.getElementById('biz-form') as HTMLFormElement).reset();
+  setAvatarType('bot'); setColor('#fa520f'); setPosition('bottom-right');
+  (document.getElementById('f-botname') as HTMLInputElement).value='Sapphire';
+  updatePreview();
+}
+
+[document.getElementById('panel-close')!, document.getElementById('cancel-btn')!, overlay]
+  .forEach(el=>el.addEventListener('click',closePanel));
+
+// ── Avatar SVG helpers ────────────────────────────────────────
+const AVATAR_SVGS:Record<string,string>={
+  girl:`<svg viewBox="0 0 36 36" width="100%" height="100%" fill="none">
+    <circle cx="18" cy="13" r="7" fill="currentColor" fill-opacity=".85"/>
+    <ellipse cx="18" cy="30" rx="10" ry="6" fill="currentColor" fill-opacity=".6"/>
+    <path d="M11 12 Q10 7 15 8 Q18 4 21 8 Q26 7 25 12" fill="currentColor" fill-opacity=".9"/>
+  </svg>`,
+  boy:`<svg viewBox="0 0 36 36" width="100%" height="100%" fill="none">
+    <circle cx="18" cy="13" r="7" fill="currentColor" fill-opacity=".85"/>
+    <ellipse cx="18" cy="30" rx="10" ry="6" fill="currentColor" fill-opacity=".6"/>
+    <rect x="12" y="6" width="12" height="5" rx="2.5" fill="currentColor" fill-opacity=".9"/>
+  </svg>`,
+  manager:`<svg viewBox="0 0 36 36" width="100%" height="100%" fill="none">
+    <circle cx="18" cy="12" r="7" fill="currentColor" fill-opacity=".85"/>
+    <ellipse cx="18" cy="30" rx="10" ry="6" fill="currentColor" fill-opacity=".6"/>
+    <rect x="11" y="23" width="14" height="3.5" rx="1.75" fill="currentColor" fill-opacity=".7"/>
+  </svg>`,
+  bot:`<svg viewBox="0 0 36 36" width="100%" height="100%" fill="none">
+    <rect x="8" y="10" width="20" height="16" rx="5" fill="currentColor" fill-opacity=".8"/>
+    <circle cx="13" cy="18" r="2.5" fill="#fff"/>
+    <circle cx="23" cy="18" r="2.5" fill="#fff"/>
+    <rect x="13" y="22" width="10" height="2" rx="1" fill="#fff" fill-opacity=".6"/>
+    <rect x="17" y="6" width="2" height="4" rx="1" fill="currentColor" fill-opacity=".7"/>
+  </svg>`,
+};
+const AVATAR_COLORS:Record<string,string>={
+  girl:'#ec4899', boy:'#0ea5e9', manager:'#8b5cf6', bot:'#fa520f'
+};
+
+function setAvatarType(type:string){
+  (document.getElementById('f-avatar-type') as HTMLInputElement).value=type;
+  document.querySelectorAll('.avatar-card').forEach(b=>{
+    b.classList.toggle('selected',(b as HTMLElement).dataset.avatarType===type);
+  });
+  // Auto-set matching accent color if user hasn't customised it
+  const defaultCol=AVATAR_COLORS[type]||'#fa520f';
+  setColor(defaultCol);
+  updatePreview();
+}
+document.querySelectorAll('.avatar-card').forEach(btn=>
+  btn.addEventListener('click',()=>setAvatarType((btn as HTMLElement).dataset.avatarType!)));
+
+// Color swatches
+function setColor(c:string){
+  (document.getElementById('f-avatar-color') as HTMLInputElement).value=c;
+  document.querySelectorAll('.color-swatch').forEach(s=>{
+    s.classList.toggle('selected',(s as HTMLElement).dataset.color===c);
+  });
+  updatePreview();
+}
+document.querySelectorAll('.color-swatch').forEach(s=>
+  s.addEventListener('click',()=>setColor((s as HTMLElement).dataset.color!)));
+document.getElementById('f-avatar-color')!.addEventListener('input',()=>{
+  document.querySelectorAll('.color-swatch').forEach(s=>s.classList.remove('selected'));
+  updatePreview();
+});
+
+// Position picker
+function setPosition(pos:string){
+  (document.getElementById('f-widget-position') as HTMLInputElement).value=pos;
+  document.querySelectorAll('.pos-btn').forEach(b=>{
+    b.classList.toggle('selected',(b as HTMLElement).dataset.pos===pos);
+  });
+}
+document.querySelectorAll('.pos-btn').forEach(btn=>
+  btn.addEventListener('click',()=>setPosition((btn as HTMLElement).dataset.pos!)));
+
+// Live preview
+function updatePreview(){
+  const type=(document.getElementById('f-avatar-type') as HTMLInputElement).value||'bot';
+  const color=(document.getElementById('f-avatar-color') as HTMLInputElement).value||'#fa520f';
+  const name=(document.getElementById('f-botname') as HTMLInputElement).value||'Sapphire';
+  const prev=document.getElementById('avatar-preview')!;
+  prev.style.color=color;
+  prev.style.background=color+'22';
+  prev.style.borderColor=color+'55';
+  prev.innerHTML=AVATAR_SVGS[type]||AVATAR_SVGS['bot'];
+  document.getElementById('botname-preview')!.textContent=name;
+  const bubbleBtn=document.getElementById('bubble-preview-btn')!;
+  bubbleBtn.style.background=`linear-gradient(135deg,${color},${color}cc)`;
+  bubbleBtn.style.boxShadow=`0 4px 14px ${color}55`;
+}
+document.getElementById('f-botname')!.addEventListener('input',updatePreview);
+
+async function openEditBiz(id:string){
+  editId=id;
+  document.getElementById('panel-title')!.textContent='Edit Business';
+  document.getElementById('delete-biz-btn')!.classList.remove('hidden');
+  // Hide embed block on re-open
+  document.getElementById('panel-embed-block')!.classList.add('hidden');
+  (document.getElementById('f-apikey') as HTMLInputElement).required=false;
+  const d=await fetch(`/api/businesses?businessId=${id}`).then(r=>r.json());
+  (document.getElementById('f-bid') as HTMLInputElement).value=d.businessId||'';
+  (document.getElementById('f-name') as HTMLInputElement).value=d.name||'';
+  (document.getElementById('f-description') as HTMLTextAreaElement).value=d.description||'';
+  (document.getElementById('f-products') as HTMLTextAreaElement).value=d.products||'';
+  (document.getElementById('f-tone') as HTMLSelectElement).value=d.tone||'friendly';
+  (document.getElementById('f-provider') as HTMLSelectElement).value=d.provider||'groq';
+  (document.getElementById('f-greeting') as HTMLInputElement).value=d.greeting||'';
+  (document.getElementById('f-objections') as HTMLTextAreaElement).value=d.objections||'';
+  (document.getElementById('f-contact') as HTMLInputElement).value=d.contact||'';
+  (document.getElementById('f-botname') as HTMLInputElement).value=d.botName||'Sapphire';
+  (document.getElementById('f-website') as HTMLInputElement).value=d.websiteUrl||'';
+  (document.getElementById('f-calendly') as HTMLInputElement).value=d.calendlyUrl||'';
+  (document.getElementById('f-client-email') as HTMLInputElement).value=d.clientEmail||d.ownerEmail||'';
+  (document.getElementById('f-client-phone') as HTMLInputElement).value=d.clientPhone||d.ownerPhone||'';
+  (document.getElementById('f-owner-email') as HTMLInputElement).value=d.ownerEmail||d.clientEmail||'';
+  (document.getElementById('f-owner-phone') as HTMLInputElement).value=d.ownerPhone||d.clientPhone||'';
+  (document.getElementById('f-apikey') as HTMLInputElement).value='';
+  // Show training status if available
+  if(d.trainingDataFetchedAt){
+    const cs=document.getElementById('panel-crawl-status')!;
+    cs.textContent=`✓ Last fetched: ${fmtDate(d.trainingDataFetchedAt)} · ${(d.trainingData||'').length.toLocaleString()} chars`;
+    cs.style.color='rgba(74,222,128,.7)';
+  }
+  setAvatarType(d.avatarType||'bot');
+  setColor(d.avatarColor||'#fa520f');
+  setPosition(d.widgetPosition||'bottom-right');
+  updatePreview();
+  openPanel();
+}
+
+// Save business → show inline embed + also open modal for convenience
+document.getElementById('save-biz-btn')!.addEventListener('click',async()=>{
+  const form=document.getElementById('biz-form') as HTMLFormElement;
+  if(!form.checkValidity()){form.reportValidity();return;}
+  const btn=document.getElementById('save-biz-btn')!;
+  const spinner=document.getElementById('save-spinner')!;
+  btn.setAttribute('disabled','');
+  spinner.style.display='block';
+  const payload:Record<string,string>={
+    name:(document.getElementById('f-name') as HTMLInputElement).value.trim(),
+    description:(document.getElementById('f-description') as HTMLTextAreaElement).value.trim(),
+    products:(document.getElementById('f-products') as HTMLTextAreaElement).value.trim(),
+    tone:(document.getElementById('f-tone') as HTMLSelectElement).value,
+    provider:(document.getElementById('f-provider') as HTMLSelectElement).value,
+    greeting:(document.getElementById('f-greeting') as HTMLInputElement).value.trim(),
+    objections:(document.getElementById('f-objections') as HTMLTextAreaElement).value.trim(),
+    contact:(document.getElementById('f-contact') as HTMLInputElement).value.trim(),
+    botName:(document.getElementById('f-botname') as HTMLInputElement).value.trim()||'Sapphire',
+    avatarType:(document.getElementById('f-avatar-type') as HTMLInputElement).value||'bot',
+    avatarColor:(document.getElementById('f-avatar-color') as HTMLInputElement).value||'#fa520f',
+    widgetPosition:(document.getElementById('f-widget-position') as HTMLInputElement).value||'bottom-right',
+    websiteUrl:(document.getElementById('f-website') as HTMLInputElement).value.trim(),
+    calendlyUrl:(document.getElementById('f-calendly') as HTMLInputElement).value.trim(),
+    // Support both new and legacy field names
+    ownerEmail:(document.getElementById('f-owner-email') as HTMLInputElement).value.trim(),
+    ownerPhone:(document.getElementById('f-owner-phone') as HTMLInputElement).value.trim(),
+    clientEmail:(document.getElementById('f-client-email') as HTMLInputElement)?.value?.trim()||'',
+    clientPhone:(document.getElementById('f-client-phone') as HTMLInputElement)?.value?.trim()||'',
+  };
+  const apiKey=(document.getElementById('f-apikey') as HTMLInputElement).value.trim();
+  if(apiKey)payload.apiKey=apiKey;
+  if(editId)payload.businessId=editId;
+  const res=await fetch('/api/businesses',{
+    method:editId?'PUT':'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload),
+  });
+  const data=await res.json();
+  btn.removeAttribute('disabled');
+  spinner.style.display='none';
+  if(!res.ok){alert('Error: '+data.error);return;}
+  // Get the id for the embed code
+  const newId=editId||data.businessId;
+  // Show embed inline in the panel
+  const origin=window.location.origin;
+  let pos='bottom-right';
+  try {
+    const biz=await fetch(`/api/businesses?businessId=${encodeURIComponent(newId)}`).then(r=>r.json());
+    pos=biz.widgetPosition||'bottom-right';
+  } catch(_){}
+  const embedCode=`<!-- Sapphire AI Chat Widget -->
+<script>
+  (function(){
+    var s=document.createElement('script');
+    s.src='${origin}/embed.js';
+    s.setAttribute('data-business-id','${newId}');
+    s.setAttribute('data-api-url','${origin}');
+    s.setAttribute('data-position','${pos}');
+    document.body.appendChild(s);
+  })();
+<\/script>`;
+  const panelEmbedCode=document.getElementById('panel-embed-code')!;
+  panelEmbedCode.textContent=embedCode;
+  const panelEmbedBlock=document.getElementById('panel-embed-block')!;
+  panelEmbedBlock.classList.remove('hidden');
+  // Scroll to the embed block inside the panel
+  panelEmbedBlock.scrollIntoView({behavior:'smooth',block:'nearest'});
+  loadBusinesses();
+  // Also trigger the modal for convenience
+  await showEmbed(newId);
+});
+
+document.getElementById('delete-biz-btn')!.addEventListener('click',async()=>{
+  if(!editId||!confirm('Delete this business and all its data?'))return;
+  await fetch('/api/businesses',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({businessId:editId})});
+  closePanel();
+  loadBusinesses();
+});
+
+// ── PANEL CRAWL BUTTON ─────────────────────────────────────
+document.getElementById('panel-crawl-btn')!.addEventListener('click',async()=>{
+  const urlVal=(document.getElementById('f-website') as HTMLInputElement).value.trim();
+  if(!urlVal){alert('Enter your Website URL first (in the Website & Training section above).');return;}
+  if(!editId){alert('Save your business first before training from the website.');return;}
+  const btn=document.getElementById('panel-crawl-btn')!;
+  const status=document.getElementById('panel-crawl-status')!;
+  btn.textContent='Fetching…';btn.setAttribute('disabled','');
+  status.textContent='Crawling website — this may take a minute…';status.style.color='rgba(255,255,255,.4)';
+  try{
+    const res=await fetch('/api/crawl',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({businessId:editId,url:urlVal})});
+    const d=await res.json();
+    if(res.ok){
+      status.textContent=`✓ Done! Fetched ${d.pages} page(s) · ${d.chars.toLocaleString()} chars of training data`;
+      status.style.color='rgba(74,222,128,.7)';
+    } else {
+      status.textContent='✗ Error: '+(d.error||'Crawl failed');
+      status.style.color='#f87171';
+    }
+  }catch(e:any){
+    status.textContent='✗ '+e.message;
+    status.style.color='#f87171';
+  }
+  btn.textContent='Fetch & Train from Website';btn.removeAttribute('disabled');
+});
+
+// ── PANEL INLINE EMBED COPY / TEST ─────────────────────────
+document.getElementById('panel-copy-embed-btn')!.addEventListener('click',()=>{
+  const code=document.getElementById('panel-embed-code')!.textContent||'';
+  navigator.clipboard.writeText(code).then(()=>{
+    const btn=document.getElementById('panel-copy-embed-btn')!;
+    btn.textContent='✓ Copied!';
+    setTimeout(()=>{
+      btn.innerHTML='<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg> Copy Code';
+    },2000);
+  }).catch(()=>alert('Please select the code text and copy manually.'));
+});
+
+document.getElementById('panel-test-btn')!.addEventListener('click',()=>{
+  const code=document.getElementById('panel-embed-code')!.textContent||'';
+  const id=code.match(/data-business-id','([^']+)/)?.[1]||'';
+  if(id)window.open(`/chat?businessId=${id}`,'_blank');
+});
+
+
+async function loadBusinesses(){
+  const data=await fetch('/api/businesses').then(r=>r.json()) as any[];
+  const el=document.getElementById('businesses-list')!;
+  if(!data.length){
+    el.innerHTML=`<div class="rounded-xl py-16 text-center text-sm" style="border:1px dashed rgba(255,255,255,.1);color:rgba(255,255,255,.25)">
+      No business configured yet. Set up your chatbot below.
+    </div>`;
+    openNewBiz();
+    return;
+  }
+  // Show the single business card
+  const b=data[0];
+  const avatarSvgMap:Record<string,string>={
+    girl:`<svg viewBox="0 0 36 36" width="100%" height="100%" fill="none"><circle cx="18" cy="13" r="7" fill="currentColor" fill-opacity=".85"/><ellipse cx="18" cy="30" rx="10" ry="6" fill="currentColor" fill-opacity=".6"/><path d="M11 12 Q10 7 15 8 Q18 4 21 8 Q26 7 25 12" fill="currentColor" fill-opacity=".9"/></svg>`,
+    boy:`<svg viewBox="0 0 36 36" width="100%" height="100%" fill="none"><circle cx="18" cy="13" r="7" fill="currentColor" fill-opacity=".85"/><ellipse cx="18" cy="30" rx="10" ry="6" fill="currentColor" fill-opacity=".6"/><rect x="12" y="6" width="12" height="5" rx="2.5" fill="currentColor" fill-opacity=".9"/></svg>`,
+    manager:`<svg viewBox="0 0 36 36" width="100%" height="100%" fill="none"><circle cx="18" cy="12" r="7" fill="currentColor" fill-opacity=".85"/><ellipse cx="18" cy="30" rx="10" ry="6" fill="currentColor" fill-opacity=".6"/><rect x="11" y="23" width="14" height="3.5" rx="1.75" fill="currentColor" fill-opacity=".7"/></svg>`,
+    bot:`<svg viewBox="0 0 36 36" width="100%" height="100%" fill="none"><rect x="8" y="10" width="20" height="16" rx="5" fill="currentColor" fill-opacity=".8"/><circle cx="13" cy="18" r="2.5" fill="#fff"/><circle cx="23" cy="18" r="2.5" fill="#fff"/><rect x="13" y="22" width="10" height="2" rx="1" fill="#fff" fill-opacity=".6"/><rect x="17" y="6" width="2" height="4" rx="1" fill="currentColor" fill-opacity=".7"/></svg>`,
+  };
+  const avatarType=b.avatarType||'bot';
+  const avatarColor=b.avatarColor||'#fa520f';
+  const posLabel:Record<string,string>={'bottom-right':'Bottom Right','bottom-left':'Bottom Left','bottom-center':'Bottom Center','top-right':'Top Right','top-left':'Top Left'};
+  el.innerHTML=`
+    <div class="rounded-xl px-5 py-5 space-y-4" style="background:#111;border:1px solid rgba(255,255,255,.07)">
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 overflow-hidden"
+            style="background:${avatarColor}22;border:2px solid ${avatarColor}44;color:${avatarColor}">
+            ${avatarSvgMap[avatarType]||avatarSvgMap['bot']}
+          </div>
+          <div class="min-w-0">
+            <p class="text-base font-bold text-white truncate">${esc(b.name)}</p>
+            <p class="text-xs capitalize" style="color:rgba(255,255,255,.35)">${esc(b.botName||'Sapphire')} · ${b.tone||'friendly'} · ${b.provider||'groq'}</p>
+            <div class="flex items-center gap-2 mt-1">
+              <span class="text-[10px] px-2 py-0.5 rounded-full font-medium" style="background:rgba(250,82,15,.15);color:#fa520f">
+                📍 ${posLabel[b.widgetPosition||'bottom-right']||'Bottom Right'}
+              </span>
+              ${b.websiteUrl?`<span class="text-[10px] truncate max-w-24" style="color:rgba(255,255,255,.3)">🌐 ${esc(b.websiteUrl)}</span>`:''}
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-2 shrink-0">
+          <button class="embed-btn text-xs font-semibold px-3 py-2 rounded-lg"
+            style="color:#fa520f;border:1px solid rgba(250,82,15,.3)"
+            data-id="${b.businessId}"
+            onmouseover="this.style.background='rgba(250,82,15,.1)'" onmouseout="this.style.background=''">
+            &lt;/&gt; Embed
+          </button>
+          <button class="edit-biz-btn text-xs font-semibold px-4 py-2 rounded-lg text-white"
+            style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1)"
+            data-id="${b.businessId}"
+            onmouseover="this.style.background='rgba(255,255,255,.14)'" onmouseout="this.style.background='rgba(255,255,255,.08)'">
+            ✏️ Edit Config
+          </button>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-3 pt-3" style="border-top:1px solid rgba(255,255,255,.06)">
+        <div class="space-y-0.5">
+          <p class="text-[10px] font-semibold uppercase tracking-wider" style="color:rgba(255,255,255,.25)">Greeting</p>
+          <p class="text-xs truncate" style="color:rgba(255,255,255,.5)">${esc(b.greeting||'—')}</p>
+        </div>
+        <div class="space-y-0.5">
+          <p class="text-[10px] font-semibold uppercase tracking-wider" style="color:rgba(255,255,255,.25)">Calendly</p>
+          <p class="text-xs truncate" style="color:rgba(255,255,255,.5)">${b.calendlyUrl?'✅ Set':'—'}</p>
+        </div>
+        <div class="space-y-0.5">
+          <p class="text-[10px] font-semibold uppercase tracking-wider" style="color:rgba(255,255,255,.25)">Handoff</p>
+          <p class="text-xs truncate" style="color:rgba(255,255,255,.5)">${esc(b.contact||b.clientEmail||'—')}</p>
+        </div>
+      </div>
+    </div>`;
+  el.querySelectorAll('.edit-biz-btn').forEach(btn=>
+    btn.addEventListener('click',()=>openEditBiz((btn as HTMLElement).dataset.id!)));
+  el.querySelectorAll('.embed-btn').forEach(btn=>
+    btn.addEventListener('click',()=>showEmbed((btn as HTMLElement).dataset.id!)));
+}
+
+function openNewBiz(){
+  editId=null;
+  document.getElementById('panel-title')!.textContent='Set up your chatbot';
+  document.getElementById('delete-biz-btn')!.classList.add('hidden');
+  document.getElementById('panel-embed-block')!.classList.add('hidden');
+  document.getElementById('panel-crawl-status')!.textContent='';
+  (document.getElementById('f-apikey') as HTMLInputElement).required=true;
+  (document.getElementById('biz-form') as HTMLFormElement).reset();
+  setAvatarType('bot'); setColor('#fa520f'); setPosition('bottom-right');
+  (document.getElementById('f-botname') as HTMLInputElement).value='Sapphire';
+  updatePreview();
+  openPanel();
+}
+
+// ── EMBED MODAL ────────────────────────────────────────
+const embedModal=document.getElementById('embed-modal')!;
+const embedBlock=document.getElementById('embed-code-block')!;
+
+async function showEmbed(id:string){
+  const origin=window.location.origin;
+
+  let pos='bottom-right';
+  try {
+    const biz=await fetch(`/api/businesses?businessId=${encodeURIComponent(id)}`).then(r=>r.json());
+    pos=biz.widgetPosition||'bottom-right';
+  } catch(_){}
+
+  embedBlock.textContent=
+`<!-- Sapphire AI Chat Widget -->
+<script>
+  (function(){
+    var s=document.createElement('script');
+    s.src='${origin}/embed.js';
+    s.setAttribute('data-business-id','${id}');
+    s.setAttribute('data-api-url','${origin}');
+    s.setAttribute('data-position','${pos}');
+    document.body.appendChild(s);
+  })();
+<\/script>`;
+  embedModal.classList.remove('hidden');
+}
+
+
+document.getElementById('embed-modal-close')!.addEventListener('click',()=>embedModal.classList.add('hidden'));
+embedModal.addEventListener('click',e=>{if(e.target===embedModal)embedModal.classList.add('hidden');});
+
+document.getElementById('copy-embed-btn')!.addEventListener('click',()=>{
+  navigator.clipboard.writeText(embedBlock.textContent||'').then(()=>{
+    const cb=document.getElementById('copy-embed-btn')!;
+    cb.textContent='✓ Copied!';
+    setTimeout(()=>{cb.innerHTML='<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg> Copy Code';},2000);
+  });
+});
+
+document.getElementById('test-embed-btn')!.addEventListener('click',()=>{
+  const code=embedBlock.textContent||'';
+  const id=code.match(/data-business-id','([^']+)/)?.[1]||'';
+  if(id)window.open(`/chat?businessId=${id}`,'_blank');
+});
+
+// ── VISITORS ───────────────────────────────────────────────
+async function loadVisitors(){
+  const data=await fetch('/api/visitors').then(r=>r.json()) as any[];
+  const tbody=document.getElementById('visitors-tbody')!;
+  const empty=document.getElementById('visitors-empty')!;
+  const badge=document.getElementById('visitors-badge')!;
+  if(data.length>0){badge.textContent=String(data.length);badge.classList.remove('hidden');}
+  if(!data.length){tbody.innerHTML='';empty.classList.remove('hidden');return;}
+  empty.classList.add('hidden');
+  function parseUA(ua:string){if(!ua)return'—';if(ua.includes('Chrome'))return'Chrome';if(ua.includes('Firefox'))return'Firefox';if(ua.includes('Safari'))return'Safari';if(ua.includes('Edge'))return'Edge';return ua.slice(0,20);}
+  tbody.innerHTML=data.map(v=>`
+    <tr style="border-bottom:1px solid rgba(255,255,255,.04)" onmouseover="this.style.background='rgba(255,255,255,.02)'" onmouseout="this.style.background=''">
+      <td class="px-5 py-3 text-xs font-mono" style="color:rgba(255,255,255,.4)">${esc(v.sessionId?.slice(0,12)+'…')}</td>
+      <td class="px-5 py-3 text-xs" style="color:rgba(255,255,255,.5)">${esc(v.ip||'—')}</td>
+      <td class="px-5 py-3 text-xs max-w-xs"><p class="truncate" style="color:rgba(255,255,255,.35)">${esc(v.referrer||'Direct')}</p></td>
+      <td class="px-5 py-3 text-xs" style="color:rgba(255,255,255,.4)">${parseUA(v.userAgent)}</td>
+      <td class="px-5 py-3 text-xs whitespace-nowrap" style="color:rgba(255,255,255,.3)">${fmtDate(v.firstSeenAt)}</td>
+    </tr>`).join('');
+}
+document.getElementById('refresh-visitors-btn')!.addEventListener('click',loadVisitors);
+
+// ── SETTINGS / API KEYS rotational setup ────────────────────
+let settingsBizId:string|null=null;
+let panelKeyCount = 1;
+
+function renderKeyFieldsInPanel(keys: string[] = []) {
+  const list = document.getElementById('panel-api-keys-list')!;
+  panelKeyCount = Math.max(keys.length, 1);
+  list.innerHTML = Array.from({ length: panelKeyCount }, (_, i) => `
+    <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 flex-1">
+        <span class="text-[10px] font-bold w-5 text-center" style="color:rgba(255,255,255,.3)">#${i + 1}</span>
+        <input type="password" id="pkey-${i}" placeholder="API Key ${i + 1}${i === 0 ? ' (primary)' : ''}"
+          class="form-input flex-1" value="${keys[i] || ''}" autocomplete="new-password" />
+      </div>
+      ${i > 0 ? `<button type="button" onclick="removePanelKeyField(${i})" class="shrink-0 text-xs px-2 py-1.5 rounded-lg" style="color:rgba(248,113,113,.6);border:1px solid rgba(248,113,113,.2)" onmouseover="this.style.background='rgba(248,113,113,.08)'" onmouseout="this.style.background=''">✕</button>` : ''}
+    </div>`).join('');
+}
+
+(window as any).removePanelKeyField = function (i: number) {
+  const inp = document.getElementById(`pkey-${i}`) as HTMLInputElement;
+  if (inp) {
+    inp.closest('div.flex')?.remove();
+    // Re-index remaining fields
+    const list = document.getElementById('panel-api-keys-list')!;
+    const remainingDivs = list.querySelectorAll('div.flex');
+    panelKeyCount = remainingDivs.length;
+    remainingDivs.forEach((div, idx) => {
+      const span = div.querySelector('span');
+      if (span) span.textContent = `#${idx + 1}`;
+      const input = div.querySelector('input');
+      if (input) {
+        input.id = `pkey-${idx}`;
+        input.placeholder = `API Key ${idx + 1}${idx === 0 ? ' (primary)' : ''}`;
+      }
+      const button = div.querySelector('button');
+      if (button) {
+        button.setAttribute('onclick', `removePanelKeyField(${idx})`);
+      }
+    });
+  }
+};
+
+document.getElementById('panel-add-key-btn')!.addEventListener('click', () => {
+  if (panelKeyCount >= 7) {
+    alert('Maximum 7 API keys supported.');
+    return;
+  }
+  const list = document.getElementById('panel-api-keys-list')!;
+  const div = document.createElement('div');
+  div.className = 'flex items-center gap-2';
+  div.innerHTML = `
+    <div class="flex items-center gap-2 flex-1">
+      <span class="text-[10px] font-bold w-5 text-center" style="color:rgba(255,255,255,.3)">#${panelKeyCount + 1}</span>
+      <input type="password" id="pkey-${panelKeyCount}" placeholder="API Key ${panelKeyCount + 1}" class="form-input flex-1" autocomplete="new-password" />
+    </div>
+    <button type="button" onclick="removePanelKeyField(${panelKeyCount})" class="shrink-0 text-xs px-2 py-1.5 rounded-lg" style="color:rgba(248,113,113,.6);border:1px solid rgba(248,113,113,.2)" onmouseover="this.style.background='rgba(248,113,113,.08)'" onmouseout="this.style.background=''">✕</button>`;
+  list.appendChild(div);
+  panelKeyCount++;
+});
+
+async function loadSettings(){
+  const bizData=await fetch('/api/businesses').then(r=>r.json()) as any[];
+  if(bizData.length){
+    settingsBizId=bizData[0].businessId;
+    const biz=await fetch(`/api/businesses?businessId=${settingsBizId}`).then(r=>r.json());
+    // Fetch crawl status
+    const cu=document.getElementById('crawl-url') as HTMLInputElement;
+    if(biz.websiteUrl)cu.value=biz.websiteUrl;
+    const cs=document.getElementById('crawl-status')!;
+    if(biz.trainingDataFetchedAt){
+      cs.textContent=`✓ Last fetched: ${fmtDate(biz.trainingDataFetchedAt)} · ${(biz.trainingData||'').length.toLocaleString()} chars of training data`;
+      cs.style.color='rgba(74,222,128,.7)';
+    }
+  }
+}
+
+document.getElementById('crawl-btn')!.addEventListener('click',async()=>{
+  if(!settingsBizId){alert('Set up a business first.');return;}
+  const urlVal=(document.getElementById('crawl-url') as HTMLInputElement).value.trim();
+  if(!urlVal){alert('Enter a website URL first.');return;}
+  const btn=document.getElementById('crawl-btn')!;
+  const status=document.getElementById('crawl-status')!;
+  btn.textContent='Fetching…';btn.setAttribute('disabled','');
+  status.textContent='Crawling website…';status.style.color='rgba(255,255,255,.4)';
+  try{
+    const res=await fetch('/api/crawl',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({businessId:settingsBizId,url:urlVal})});
+    const d=await res.json();
+    if(res.ok){
+      status.textContent=`✓ Done! Fetched ${d.pages} page(s) · ${d.chars.toLocaleString()} chars of training data`;
+      status.style.color='rgba(74,222,128,.7)';
+    } else {
+      status.textContent='✗ Error: '+(d.error||'Crawl failed');
+      status.style.color='#f87171';
+    }
+  }catch(e:any){
+    status.textContent='✗ '+e.message;
+    status.style.color='#f87171';
+  }
+  btn.textContent='Fetch & Train';btn.removeAttribute('disabled');
+});
+
+document.getElementById('danger-clear-btn')!.addEventListener('click',async()=>{
+  if(!confirm('This will permanently delete ALL conversations and leads. Are you absolutely sure?'))return;
+  if(!confirm('Final confirmation: delete everything?'))return;
+  if(!settingsBizId)return;
+  await fetch('/api/conversations',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({all:true,businessId:settingsBizId})}).catch(()=>{});
+  alert('Data cleared.');
+  loadHome();
+});
+
+// ── INIT ───────────────────────────────────────────────────
+switchTab('home');
+</script>
+
+</Layout>

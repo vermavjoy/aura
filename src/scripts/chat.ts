@@ -1,162 +1,171 @@
-import { Storage } from './storage';
-import { getPersonality } from './personality';
-import { MemorySystem } from './memory';
-import { MongoSync } from './mongo';
-
-interface Message {
-  role: 'user' | 'ai';
-  text: string;
+export interface Message {
+  role: 'user' | 'assistant';
+  content: string;
   time: number;
-  voiceUrl?: string;
 }
 
 export class ChatEngine {
   private messages: Message[] = [];
-  private container = document.getElementById('chat-messages')!;
-  private storage: Storage;
-  private memory: MemorySystem;
-  private mongo: MongoSync;
+  private businessId: string;
+  private sessionId: string;
+  private container: HTMLElement;
+  private leadCaptured = false;
+  private visitorInfo: { referrer: string; page: string; userAgent: string };
 
-  constructor(storage: Storage) {
-    this.storage = storage;
-    this.messages = storage.getJSON<Message[]>('messages') || [];
-    this.memory = new MemorySystem(storage);
-    this.mongo = new MongoSync(storage);
-    // Always load from MongoDB (cloud = source of truth)
-    this.syncFromMongo();
+  constructor(businessId: string, sessionId: string, container: HTMLElement) {
+    this.businessId = businessId;
+    this.sessionId  = sessionId;
+    this.container  = container;
+    this.visitorInfo = {
+      referrer: document.referrer || '',
+      page: window.location.href,
+      userAgent: navigator.userAgent,
+    };
   }
 
-  private async syncFromMongo() {
-    const docs = await this.mongo.loadMessages();
-    if (docs.length > 0) {
-      this.messages = docs.map(d => ({ role: d.role, text: d.text, time: d.time }));
-      this.storage.setJSON('messages', this.messages);
-      this.renderMessages();
+  /** Display the AI's opening greeting without calling the API */
+  showGreeting(text: string) {
+    this.messages.push({ role: 'assistant', content: text, time: Date.now() });
+    this.render();
+  }
+
+  addUserMessage(text: string) {
+    this.messages.push({ role: 'user', content: text, time: Date.now() });
+    this.render();
+  }
+
+  addAiMessage(text: string) {
+    this.messages.push({ role: 'assistant', content: text, time: Date.now() });
+    this.render();
+  }
+
+  getHistory(): Message[] {
+    return this.messages.filter(m => m.role !== 'assistant' || this.messages.indexOf(m) > 0);
+  }
+
+  /** Send the latest user message to the server-side AI endpoint */
+  async getReply(onTyping: (show: boolean) => void): Promise<void> {
+    onTyping(true);
+    try {
+      // Build the conversation history for the API (exclude the pre-set greeting at index 0)
+      const history = this.messages.slice(1).map(m => ({
+        role: m.role,
+        content: m.content,
+      }));
+
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          businessId:  this.businessId,
+          sessionId:   this.sessionId,
+          messages:    history,
+          visitorInfo: this.visitorInfo,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Server error');
+
+      this.addAiMessage(data.reply);
+
+      // Check if the AI's reply or user messages contain email — auto-extract
+      this.checkAndSaveLead(history);
+    } catch (err: any) {
+      this.addAiMessage(`Sorry, I ran into an issue: ${err.message}. Please try again.`);
+    } finally {
+      onTyping(false);
     }
   }
 
-  addMessage(role: 'user' | 'ai', text: string) {
-    this.messages.push({ role, text, time: Date.now() });
-    this.save();
-    this.mongo.saveMessage(role, text);
-  }
+  /**
+   * Scan conversation for email patterns and save lead if found.
+   * This is a client-side supplement to the server-side auto-extraction.
+   */
+  private checkAndSaveLead(history: { role: string; content: string }[]) {
+    if (this.leadCaptured) return;
 
-  addVoiceNote(blob: Blob) {
-    const url = URL.createObjectURL(blob);
-    this.messages.push({ role: 'user', text: '🎤 Voice note', time: Date.now(), voiceUrl: url });
-    this.save();
-  }
-
-  private save() {
-    // Don't save blob URLs
-    const toSave = this.messages.map(m => ({ ...m, voiceUrl: undefined }));
-    this.storage.setJSON('messages', toSave);
-  }
-
-  renderMessages() {
-    this.container.innerHTML = this.messages.map(m => {
-      const time = new Date(m.time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
-      const isAi = m.role === 'ai';
-      const bubble = isAi
-        ? 'bg-cream border border-beige-deep text-ink rounded-lg rounded-tl-none'
-        : 'bg-primary text-white rounded-lg rounded-tr-none ml-auto';
-      let content = `<p class="text-sm whitespace-pre-wrap">${this.escapeHtml(m.text)}</p>`;
-      if (m.voiceUrl) {
-        content += `<audio controls src="${m.voiceUrl}" class="mt-1 h-8 w-full"></audio>`;
+    const emailRegex = /\b[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}\b/;
+    for (const msg of history) {
+      if (msg.role === 'user') {
+        const match = msg.content.match(emailRegex);
+        if (match) {
+          this.saveLead(match[0]);
+          return;
+        }
       }
-      return `<div class="max-w-[80%] ${isAi ? '' : 'ml-auto'}">
-        <div class="px-3 py-2 ${bubble}">${content}</div>
-        <p class="text-[10px] text-muted mt-0.5 ${isAi ? '' : 'text-right'}">${time}</p>
-      </div>`;
-    }).join('');
+    }
+  }
+
+  /** Save a captured email to the backend */
+  async saveLead(email: string, name?: string) {
+    if (this.leadCaptured) return;
+    this.leadCaptured = true;
+
+    try {
+      const context = this.messages
+        .filter(m => m.role === 'user')
+        .slice(-3)
+        .map(m => m.content)
+        .join(' | ');
+
+      await fetch('/api/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          businessId: this.businessId,
+          sessionId:  this.sessionId,
+          email,
+          name:       name || null,
+          context,
+        }),
+      });
+    } catch {
+      // Non-critical — silently fail
+    }
+  }
+
+  render() {
+    this.container.innerHTML = this.messages
+      .map((m) => {
+        const isAi  = m.role === 'assistant';
+        const time  = new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const bubble = isAi
+          ? 'bg-[#181818] border border-white/5 text-gray-200 rounded-2xl rounded-tl-none shadow-sm'
+          : 'bg-gradient-to-br from-[#fa520f] to-[#ff8105] text-white rounded-2xl rounded-tr-none ml-auto shadow-sm shadow-[#fa520f]/10';
+
+        return `<div class="flex ${isAi ? 'justify-start' : 'justify-end'} message-enter">
+          <div class="max-w-[85%] space-y-1">
+            <div class="px-4 py-2.5 ${bubble}">
+              <p class="text-sm leading-relaxed whitespace-pre-wrap">${this.escapeHtml(m.content)}</p>
+            </div>
+            <p class="text-[10px] text-gray-500 font-medium tracking-wide ${isAi ? 'pl-1' : 'text-right pr-1'}">${time}</p>
+          </div>
+        </div>`;
+      })
+      .join('');
+
     this.container.scrollTop = this.container.scrollHeight;
   }
 
-  async getReply(userText: string) {
-    const apiKey = this.storage.get('apiKey');
-    if (!apiKey) {
-      this.addMessage('ai', 'Babe, pehle settings mein jaake API key daal do na 🥺 Phir main properly baat kar paungi!');
-      this.renderMessages();
-      return;
-    }
+  showTyping() {
+    const el = document.createElement('div');
+    el.id    = 'typing-indicator';
+    el.className = 'flex justify-start message-enter';
+    el.innerHTML = `
+      <div class="bg-[#181818] border border-white/5 rounded-2xl rounded-tl-none px-4 py-3 shadow-sm">
+        <div class="flex gap-1.5 items-center h-4">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#fa520f] animate-bounce" style="animation-delay:0ms"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-[#fa520f] animate-bounce" style="animation-delay:150ms"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-[#fa520f] animate-bounce" style="animation-delay:300ms"></span>
+        </div>
+      </div>`;
+    this.container.appendChild(el);
+    this.container.scrollTop = this.container.scrollHeight;
+  }
 
-    const provider = this.storage.get('apiProvider') || 'xai';
-    const userName = this.storage.get('userName') || 'baby';
-    const systemPrompt = getPersonality(userName) + this.memory.getMemoryContext();
-
-    const recentMessages = this.messages.slice(-20).map(m => ({
-      role: m.role === 'ai' ? 'assistant' : 'user',
-      content: m.text
-    }));
-
-    let url: string, model: string;
-    let isGemini = false;
-    switch (provider) {
-      case 'gemini':
-        url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
-        model = '';
-        isGemini = true;
-        break;
-      case 'xai':
-        url = 'https://api.x.ai/v1/chat/completions';
-        model = 'grok-4.3';
-        break;
-      case 'groq':
-        url = 'https://api.groq.com/openai/v1/chat/completions';
-        model = 'llama-3.3-70b-versatile';
-        break;
-      default:
-        url = 'https://api.openai.com/v1/chat/completions';
-        model = 'gpt-4o-mini';
-    }
-
-    try {
-      let reply: string;
-      if (isGemini) {
-        const contents = recentMessages.map(m => ({
-          role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: m.content }]
-        }));
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            system_instruction: { parts: [{ text: systemPrompt }] },
-            contents,
-            generationConfig: { temperature: 0.85, maxOutputTokens: 300 }
-          })
-        });
-        const data = await res.json();
-        if (data.error) {
-          reply = `Error: ${data.error.message} 😕`;
-        } else {
-          reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Response khali aayi... 🥲';
-        }
-      } else {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-          body: JSON.stringify({
-            model,
-            messages: [{ role: 'system', content: systemPrompt }, ...recentMessages],
-            temperature: 0.85,
-            max_tokens: 300
-          })
-        });
-        const data = await res.json();
-        if (data.error) {
-          reply = `Error: ${data.error.message || JSON.stringify(data.error)} 😕`;
-        } else {
-          reply = data.choices?.[0]?.message?.content || 'Response khali aayi... 🥲';
-        }
-      }
-      this.addMessage('ai', reply);
-      // Extract memories in background
-      this.memory.extractMemories(userText, reply);
-    } catch (e: any) {
-      this.addMessage('ai', `Connection issue: ${e.message} 😕`);
-    }
-    this.renderMessages();
+  hideTyping() {
+    document.getElementById('typing-indicator')?.remove();
   }
 
   private escapeHtml(text: string): string {

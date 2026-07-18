@@ -11,6 +11,9 @@ export default defineConfig({
     port: parseInt(process.env.PORT || '4321'),
   },
   vite: {
-    plugins: [tailwindcss()]
-  }
+    plugins: [tailwindcss()],
+    ssr: {
+      external: ['mongodb'],
+    },
+  },
 });

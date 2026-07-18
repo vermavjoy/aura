@@ -18,5 +18,10 @@
     "astro": "^6.4.6",
     "mongodb": "^7.3.0",
     "tailwindcss": "^4.3.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.9",
+    "@types/node": "^26.1.1",
+    "typescript": "^6.0.3"
   }
 }

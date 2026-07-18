@@ -2,7 +2,7 @@
 interface Props {
   title?: string;
 }
-const { title = 'Aura - Your AI Companion' } = Astro.props;
+const { title = 'Sapphire AI — Business Chat Platform' } = Astro.props;
 ---
 <!doctype html>
 <html lang="en">
@@ -10,14 +10,18 @@ const { title = 'Aura - Your AI Companion' } = Astro.props;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#fa520f" />
+    <meta name="description" content="Sapphire AI — Intelligent chat assistants for businesses. Convert visitors into leads." />
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
     <title>{title}</title>
   </head>
-  <body class="bg-canvas text-ink font-sans min-h-dvh">
+  <body class="bg-canvas text-ink font-sans min-h-dvh antialiased">
     <slot />
   </body>
 </html>

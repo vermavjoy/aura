@@ -22,3 +22,15 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# Local/IDE/Agent config folders
+.agents/
+.claude/
+.openhands/
+.vscode/
+.kilo/
+.kilocode/
+.wrangler/
+dist/
+.astro/
+
